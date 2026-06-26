@@ -188,7 +188,7 @@ class _OfflineAwareOrgLoadingPageState
   @override
   void initState() {
     super.initState();
-    _checkOrgs();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkOrgs());
   }
 
   Future<void> _checkOrgs() async {

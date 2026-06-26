@@ -62,7 +62,7 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_all_tenant_plans() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_all_tenant_plans(int, int, text) TO authenticated;
 
-COMMENT ON FUNCTION public.get_all_tenant_plans() IS
+COMMENT ON FUNCTION public.get_all_tenant_plans(int, int, text) IS
   'Returns paginated organizations with tenant plan data. Super admin only.';

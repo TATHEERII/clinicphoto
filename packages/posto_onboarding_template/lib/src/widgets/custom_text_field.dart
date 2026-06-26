@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/locale_state.dart';
 
 class CustomTextField extends StatefulWidget {
   final TextEditingController controller;
@@ -7,6 +8,7 @@ class CustomTextField extends StatefulWidget {
   final IconData? prefixIcon;
   final TextInputType? keyboardType;
   final bool isPassword;
+  final FocusNode? focusNode;
   final String? Function(String?)? validator;
 
   const CustomTextField({
@@ -17,6 +19,7 @@ class CustomTextField extends StatefulWidget {
     this.prefixIcon,
     this.keyboardType,
     this.isPassword = false,
+    this.focusNode,
     this.validator,
   });
 
@@ -26,64 +29,43 @@ class CustomTextField extends StatefulWidget {
 
 class _CustomTextFieldState extends State<CustomTextField> {
   bool _obscureText = true;
-  final FocusNode _focusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
     _obscureText = widget.isPassword;
+  }
+
+  void _toggleVisibility() {
     if (widget.isPassword) {
-      _focusNode.addListener(_onFocusChange);
-    }
-  }
-
-  void _onFocusChange() {
-    if (!_focusNode.hasFocus && _obscureText == false) {
-      setState(() => _obscureText = true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _focusNode.removeListener(_onFocusChange);
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  void _handlePointerDown(PointerDownEvent event) {
-    if (widget.isPassword) {
-      setState(() => _obscureText = false);
-    }
-  }
-
-  void _handlePointerUp(PointerUpEvent event) {
-    if (widget.isPassword) {
-      setState(() => _obscureText = true);
+      setState(() => _obscureText = !_obscureText);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isRtl = LocaleState().locale.languageCode == 'ur';
     return TextFormField(
       controller: widget.controller,
-      focusNode: widget.isPassword ? _focusNode : null,
+      focusNode: widget.focusNode,
       obscureText: _obscureText,
       keyboardType: widget.keyboardType,
+      textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
       validator: widget.validator,
       decoration: InputDecoration(
         labelText: widget.label,
         hintText: widget.hint,
         prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon) : null,
-        suffixIcon: widget.isPassword
-            ? Listener(
-                onPointerDown: _handlePointerDown,
-                onPointerUp: _handlePointerUp,
-                child: Icon(
-                  _obscureText ? Icons.visibility_off : Icons.visibility,
-                  color: Colors.grey,
-                ),
-              )
-            : null,
+        suffixIcon:
+            widget.isPassword
+                ? GestureDetector(
+                  onTap: _toggleVisibility,
+                  child: Icon(
+                    _obscureText ? Icons.visibility_off : Icons.visibility,
+                    color: Colors.grey,
+                  ),
+                )
+                : null,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );

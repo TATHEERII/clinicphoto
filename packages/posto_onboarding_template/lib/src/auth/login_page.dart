@@ -111,9 +111,10 @@ class _CompactLanguageTile extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: isSelected
-                  ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
-                  : Colors.grey.shade100,
+              color:
+                  isSelected
+                      ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
+                      : Colors.grey.shade100,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Center(
@@ -122,9 +123,10 @@ class _CompactLanguageTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: isSelected
-                      ? Theme.of(context).primaryColor
-                      : Colors.grey.shade600,
+                  color:
+                      isSelected
+                          ? Theme.of(context).primaryColor
+                          : Colors.grey.shade600,
                 ),
               ),
             ),
@@ -139,9 +141,10 @@ class _CompactLanguageTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: isSelected
-                        ? Theme.of(context).primaryColor
-                        : Colors.black87,
+                    color:
+                        isSelected
+                            ? Theme.of(context).primaryColor
+                            : Colors.black87,
                   ),
                 ),
                 Text(
@@ -225,144 +228,150 @@ class _LoginPageState extends State<LoginPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              l10n.get('contact_support'),
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.shade200),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    size: 18,
-                    color: Colors.blue.shade700,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.get('contact_delay_message'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.blue.shade900,
-                        height: 1.4,
-                      ),
+      builder:
+          (ctx) => Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            _ContactTile(
-              icon: Icons.phone,
-              iconBackground: Colors.green.shade50,
-              iconColor: Colors.green.shade700,
-              title: '+92 300 8932525',
-              subtitle: 'WhatsApp',
-              onTap: () {
-                Clipboard.setData(const ClipboardData(text: '+923008932525'));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.get('copied_phone')),
-                    behavior: SnackBarBehavior.floating,
-                    duration: const Duration(seconds: 2),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  l10n.get('contact_support'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue.shade200),
                   ),
-                );
-                launchUrl(Uri.parse('https://wa.me/923008932525'));
-              },
-            ),
-            const SizedBox(height: 12),
-            _ContactTile(
-              icon: Icons.email_outlined,
-              iconBackground: Colors.blue.shade50,
-              iconColor: Colors.blue.shade700,
-              title: 'imranafmdc@gmail.com',
-              subtitle: 'Email',
-              onTap: () {
-                Clipboard.setData(
-                  const ClipboardData(text: 'imranafmdc@gmail.com'),
-                );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.get('copied_email')),
-                    behavior: SnackBarBehavior.floating,
-                    duration: const Duration(seconds: 2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: Colors.blue.shade700,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.get('contact_delay_message'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.blue.shade900,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                );
-                launchUrl(Uri.parse('mailto:imranafmdc@gmail.com'));
-              },
+                ),
+                const SizedBox(height: 20),
+                _ContactTile(
+                  icon: Icons.phone,
+                  iconBackground: Colors.green.shade50,
+                  iconColor: Colors.green.shade700,
+                  title: '+92 300 8932525',
+                  subtitle: 'WhatsApp',
+                  onTap: () {
+                    Clipboard.setData(
+                      const ClipboardData(text: '+923008932525'),
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(l10n.get('copied_phone')),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                    launchUrl(Uri.parse('https://wa.me/923008932525'));
+                  },
+                ),
+                const SizedBox(height: 12),
+                _ContactTile(
+                  icon: Icons.email_outlined,
+                  iconBackground: Colors.blue.shade50,
+                  iconColor: Colors.blue.shade700,
+                  title: 'imranafmdc@gmail.com',
+                  subtitle: 'Email',
+                  onTap: () {
+                    Clipboard.setData(
+                      const ClipboardData(text: 'imranafmdc@gmail.com'),
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(l10n.get('copied_email')),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                    launchUrl(Uri.parse('mailto:imranafmdc@gmail.com'));
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
   void _showLanguageSelector(BuildContext context) {
     showDialog(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(
-              Icons.language,
-              size: 20,
-              color: Theme.of(context).primaryColor,
+      builder:
+          (ctx) => SimpleDialog(
+            titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(width: 10),
-            Text(
-              'Select Language',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            title: Row(
+              children: [
+                Icon(
+                  Icons.language,
+                  size: 20,
+                  color: Theme.of(context).primaryColor,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Select Language',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        children: [
-          _CompactLanguageTile(
-            title: 'English',
-            subtitle: 'English',
-            languageCode: 'en',
-            onTap: () => _changeLanguage(context, 'en'),
+            children: [
+              _CompactLanguageTile(
+                title: 'English',
+                subtitle: 'English',
+                languageCode: 'en',
+                onTap: () => _changeLanguage(context, 'en'),
+              ),
+              _CompactLanguageTile(
+                title: 'Urdu',
+                subtitle: 'اردو',
+                languageCode: 'ur',
+                onTap: () => _changeLanguage(context, 'ur'),
+              ),
+              const SizedBox(height: 8),
+            ],
           ),
-          _CompactLanguageTile(
-            title: 'Urdu',
-            subtitle: 'اردو',
-            languageCode: 'ur',
-            onTap: () => _changeLanguage(context, 'ur'),
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
     );
   }
 
@@ -531,8 +540,8 @@ class _LoginPageState extends State<LoginPage> {
                               const SizedBox(width: 8),
                               Expanded(child: Text(_errorMessage!)),
                               GestureDetector(
-                                onTap: () =>
-                                    setState(() => _errorMessage = null),
+                                onTap:
+                                    () => setState(() => _errorMessage = null),
                                 child: const Icon(Icons.close, size: 18),
                               ),
                             ],
@@ -578,18 +587,18 @@ class _LoginPageState extends State<LoginPage> {
                             children: [
                               Checkbox(
                                 value: _rememberMe,
-                                onChanged: (value) => setState(
-                                  () => _rememberMe = value ?? false,
-                                ),
+                                onChanged:
+                                    (value) => setState(
+                                      () => _rememberMe = value ?? false,
+                                    ),
                                 activeColor: theme.primaryColor,
                               ),
                               Text(l10n.get('remember_me')),
                             ],
                           ),
                           TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : _handleForgotPassword,
+                            onPressed:
+                                _isLoading ? null : _handleForgotPassword,
                             child: Text(l10n.get('forgot_password')),
                           ),
                         ],
@@ -599,9 +608,8 @@ class _LoginPageState extends State<LoginPage> {
                         text: l10n.get('login_button'),
                         isLoading: _isLoading,
                         icon: Icons.login,
-                        onPressed: _isLoading || _isNavigating
-                            ? null
-                            : _handleLogin,
+                        onPressed:
+                            _isLoading || _isNavigating ? null : _handleLogin,
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -609,10 +617,13 @@ class _LoginPageState extends State<LoginPage> {
                         children: [
                           Text(l10n.get('no_account')),
                           TextButton(
-                            onPressed: () => Navigator.pushReplacementNamed(
-                              context,
-                              '/signup',
-                            ),
+                            onPressed: () {
+                              _isNavigating = true;
+                              Navigator.pushReplacementNamed(
+                                context,
+                                '/signup',
+                              );
+                            },
                             child: Text(l10n.get('create_account')),
                           ),
                         ],

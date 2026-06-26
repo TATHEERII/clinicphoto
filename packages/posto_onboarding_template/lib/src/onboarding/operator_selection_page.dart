@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/localization/app_localization.dart';
 import '../modules/business_module_template.dart';
 import '../services/auth_service.dart';
+import '../auth/verification_prompt_page.dart';
 import '../widgets/custom_button.dart';
+import '../widgets/step_indicator.dart';
 
 class OperatorSelectionPage extends StatefulWidget {
   final List<BusinessModuleTemplate> modules;
@@ -46,14 +49,19 @@ class _OperatorSelectionPageState extends State<OperatorSelectionPage> {
 
       if (!mounted) return;
 
-      if (response.session == null) {
-        await _authService.signInWithEmail(
-          email: widget.email,
-          password: widget.password,
-        );
-      }
+      final l10n = AppLocalizations.of(context);
 
-      if (!mounted) return;
+      if (response.session == null) {
+        // Email verification required — redirect to verification prompt
+        setState(() => _isLoading = false);
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerificationPromptPage(email: widget.email),
+          ),
+        );
+        return;
+      }
 
       await _authService.createOrganizationAfterSignUp(
         name: widget.orgName,
@@ -63,7 +71,10 @@ class _OperatorSelectionPageState extends State<OperatorSelectionPage> {
 
       if (!mounted) return;
 
-      final l10n = AppLocalizations.of(context);
+      // Clear signup draft so old data doesn't reappear
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('posto_signup_draft');
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -81,12 +92,23 @@ class _OperatorSelectionPageState extends State<OperatorSelectionPage> {
       if (!mounted) return;
       setState(() => _isLoading = false);
       final l10n = AppLocalizations.of(context);
+
+      // Clear any partial session that may have been created
+      _authService.forceSignOut();
+
+      // Show error and navigate back to login
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${l10n.get('error_prefix')} $e'),
           backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
         ),
       );
+      await Future.delayed(const Duration(milliseconds: 1500));
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/login');
+      }
     }
   }
 
@@ -99,57 +121,104 @@ class _OperatorSelectionPageState extends State<OperatorSelectionPage> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(l10n.get('operator_selection')),
-        backgroundColor: theme.primaryColor,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        foregroundColor: theme.primaryColor,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 20),
-            Icon(Icons.group, size: 64, color: theme.primaryColor),
-            const SizedBox(height: 16),
-            Text(
-              l10n.get('operator_selection'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+      body: Stack(
+        children: [
+          SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                StepIndicator(
+                  currentStep: 2,
+                  totalSteps: 3,
+                  labels: [
+                    l10n.get('account_details'),
+                    l10n.get('business_type'),
+                    l10n.get('operator_setup'),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Icon(Icons.group, size: 64, color: theme.primaryColor),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.get('operator_selection'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.get('operator_selection_subtitle'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 32),
+                _buildOperatorCard(
+                  context,
+                  icon: Icons.person,
+                  title: l10n.get('solo_operator'),
+                  description: l10n.get('solo_operator_desc'),
+                  isSelected: _isSolo,
+                  onTap: () => setState(() => _isSolo = true),
+                ),
+                const SizedBox(height: 12),
+                _buildOperatorCard(
+                  context,
+                  icon: Icons.people,
+                  title: l10n.get('multi_operator'),
+                  description: l10n.get('multi_operator_desc'),
+                  isSelected: !_isSolo,
+                  onTap: () => setState(() => _isSolo = false),
+                ),
+                const SizedBox(height: 32),
+                CustomButton(
+                  text: l10n.get('continue_setup'),
+                  isLoading: _isLoading,
+                  icon: Icons.arrow_forward,
+                  onPressed: _isLoading ? null : _handleContinue,
+                ),
+              ],
+            ),
+          ),
+          if (_isLoading)
+            Container(
+              color: Colors.black.withValues(alpha: 0.3),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.get('creating_workspace'),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.get('operator_selection_subtitle'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 32),
-            _buildOperatorCard(
-              context,
-              icon: Icons.person,
-              title: l10n.get('solo_operator'),
-              description: l10n.get('solo_operator_desc'),
-              isSelected: _isSolo,
-              onTap: () => setState(() => _isSolo = true),
-            ),
-            const SizedBox(height: 12),
-            _buildOperatorCard(
-              context,
-              icon: Icons.people,
-              title: l10n.get('multi_operator'),
-              description: l10n.get('multi_operator_desc'),
-              isSelected: !_isSolo,
-              onTap: () => setState(() => _isSolo = false),
-            ),
-            const SizedBox(height: 32),
-            CustomButton(
-              text: l10n.get('continue_setup'),
-              isLoading: _isLoading,
-              icon: Icons.arrow_forward,
-              onPressed: _isLoading ? null : _handleContinue,
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -170,9 +239,10 @@ class _OperatorSelectionPageState extends State<OperatorSelectionPage> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected
-              ? theme.primaryColor.withValues(alpha: 0.08)
-              : Colors.grey.shade50,
+          color:
+              isSelected
+                  ? theme.primaryColor.withValues(alpha: 0.08)
+                  : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? theme.primaryColor : Colors.grey.shade200,
@@ -185,9 +255,10 @@ class _OperatorSelectionPageState extends State<OperatorSelectionPage> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isSelected
-                    ? theme.primaryColor.withValues(alpha: 0.1)
-                    : Colors.grey.shade100,
+                color:
+                    isSelected
+                        ? theme.primaryColor.withValues(alpha: 0.1)
+                        : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(

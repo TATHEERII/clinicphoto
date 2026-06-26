@@ -114,6 +114,16 @@ class AppLocalizations {
           'Thank you for reaching out. Please note there may be a slight delay in our response. We apologize for any inconvenience and appreciate your patience.',
       'copied_phone': 'Phone number copied',
       'copied_email': 'Email copied',
+      'account_details': 'Account Details',
+      'business_type': 'Business Type',
+      'operator_setup': 'Operator Setup',
+      'creating_workspace': 'Creating your workspace...',
+      'verify_email_title': 'Verify Your Email',
+      'verify_email_subtitle':
+          'We\'ve sent a verification link to your email. Please check your inbox and click the link to activate your account.',
+      'verify_email_cta': 'I\'ve verified my email — Sign In',
+      'verify_email_hint':
+          'Didn\'t receive the email? Check your spam folder or contact support.',
     },
     'ur': {
       'app_name': 'پوسٹو POS',
@@ -225,6 +235,16 @@ class AppLocalizations {
           'رابطہ کرنے کا شکریہ۔ براہ کرم نوٹ کریں کہ ہمارے جواب میں معمولی تاخیر ہو سکتی ہے۔ ہم کسی بھی تکلیف کے لیے معذرت خواہ ہیں اور آپ کے صبر کی تعریف کرتے ہیں۔',
       'copied_phone': 'فون نمبر کاپی ہو گیا',
       'copied_email': 'ای میل کاپی ہو گئی',
+      'account_details': 'اکاؤنٹ کی تفصیلات',
+      'business_type': 'کاروبار کی قسم',
+      'operator_setup': 'آپریٹر سیٹ اپ',
+      'creating_workspace': 'آپ کا ورک سپیس بن رہا ہے...',
+      'verify_email_title': 'اپنی ای میل کی تصدیق کریں',
+      'verify_email_subtitle':
+          'ہم نے آپ کی ای میل پر تصدیقی لنک بھیج دیا ہے۔ براہ کرم اپنا ان باکس چیک کریں اور اکاؤنٹ فعال کرنے کے لیے لنک پر کلک کریں۔',
+      'verify_email_cta': 'میں نے ای میل کی تصدیق کر لی — سائن ان',
+      'verify_email_hint':
+          'ای میل موصول نہیں ہوا؟ اپنا سپام فولڈر چیک کریں یا سپورٹ سے رابطہ کریں۔',
     },
   };
 
