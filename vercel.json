@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": null,
+  "buildCommand": "bash vercel-build.sh",
   "outputDirectory": "build/web",
   "devCommand": "flutter run -d web",
   "installCommand": null,
