@@ -21,9 +21,12 @@ else
 fi
 
 export PATH="$FLUTTER_DIR/bin:$PATH"
-
-# Verify Flutter
-flutter --version
+ 
+ # Fix git ownership for root user
+ git config --global --add safe.directory /vercel/.flutter
+ 
+ # Verify Flutter
+ flutter --version
 
 # Enable web
 flutter config --enable-web
