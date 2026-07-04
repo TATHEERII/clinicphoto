@@ -18,6 +18,9 @@ dependencies:
   http: ^1.6.0
   connectivity_plus: ^7.1.1
   web: ^1.1.1
+  flutter_secure_storage: ^9.0.0
+  flutter_riverpod: ^2.6.1
+  country_code_picker: ^3.4.1
 
 dev_dependencies:
   flutter_test:

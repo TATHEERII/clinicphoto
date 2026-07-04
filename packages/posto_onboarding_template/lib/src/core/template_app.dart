@@ -1,28 +1,43 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../auth/auth_gate.dart';
+import '../auth/continue_onboarding_page.dart';
+import '../auth/email_confirmed_page.dart';
 import '../auth/login_page.dart';
 import '../auth/org_select_page.dart';
 import '../auth/reset_password_page.dart';
-import '../auth/signup_page.dart';
+import '../auth/suspended_tenant_page.dart';
 import '../dashboard/dashboard_page.dart';
+import '../onboarding/onboarding_account_page.dart';
+import '../onboarding/onboarding_complete_page.dart';
 import '../services/auth_service.dart';
 import '../services/locale_state.dart';
 import '../services/connectivity_service.dart';
 import 'feature_registry.dart';
 import 'localization/app_localization.dart';
+import 'app_theme.dart';
+
 import '../modules/business_module_template.dart';
 import '../modules/business_pack.dart';
 import '../modules/module_registry.dart';
+
+import 'package:posto_onboarding_template/src/core/onboarding_result.dart';
+import 'package:posto_onboarding_template/src/core/platform_detector.dart';
+import 'package:posto_onboarding_template/src/core/platform_page_route.dart';
+import 'package:posto_onboarding_template/src/core/web_meta_tags.dart';
 
 /// Pre-built onboarding + dashboard shell.
 ///
 /// Initializes [ConnectivityService] automatically. Routes [dashboard]
 /// to [DashboardPage] which has built-in online/offline awareness.
+///
+/// If your app uses Riverpod, wrap [PostoOnboardingTemplate] in a
+/// [ProviderScope] at the widget-tree level so that
+/// [OnboardingCompleteCallback] and any Riverpod providers used by
+/// child pages have a scope.
+typedef OnboardingCompleteCallback = void Function(OnboardingResult result);
+
 class PostoOnboardingTemplate extends StatelessWidget {
   final List<BusinessModuleTemplate> modules;
   final List<BusinessPack> packs;
@@ -30,6 +45,8 @@ class PostoOnboardingTemplate extends StatelessWidget {
   final Widget Function(BuildContext, String)? emptyStateBuilder;
   final LocaleState localeState;
   final RouteFactory? onGenerateRoute;
+  final OnboardingCompleteCallback? onOnboardingComplete;
+  final String termsUrl;
 
   const PostoOnboardingTemplate({
     super.key,
@@ -39,19 +56,55 @@ class PostoOnboardingTemplate extends StatelessWidget {
     this.emptyStateBuilder,
     required this.localeState,
     this.onGenerateRoute,
+    this.onOnboardingComplete,
+    this.termsUrl = '',
   });
 
   ModuleRegistry get _moduleRegistry =>
       ModuleRegistry(templates: modules, packs: packs);
 
+  static OnboardingCompleteCallback? of(BuildContext context) {
+    final widget =
+        context
+            .dependOnInheritedWidgetOfExactType<_InheritedOnboardingTemplate>();
+    return widget?.data.onOnboardingComplete;
+  }
+
+  static String? termsUrlOf(BuildContext context) {
+    final widget =
+        context
+            .dependOnInheritedWidgetOfExactType<_InheritedOnboardingTemplate>();
+    final url = widget?.data.termsUrl;
+    if (url == null || url.isEmpty) return null;
+    return url;
+  }
+
   Map<String, WidgetBuilder> buildRoutes() {
     return {
       '/': (context) => const AuthGate(),
       '/login': (context) => const LoginPage(),
-      '/signup': (context) => SignUpPage(modules: modules),
+      '/signup': (context) => const OnboardingAccountPage(),
       '/loading': (context) => const _OfflineAwareOrgLoadingPage(),
       '/org-select': (context) => const OrgSelectPage(),
       '/reset-password': (context) => const ResetPasswordPage(),
+      '/email-confirmed': (context) {
+        final email =
+            ModalRoute.of(context)?.settings.arguments as String? ?? '';
+        return EmailConfirmedPage(email: email);
+      },
+      '/continue-onboarding': (context) => const ContinueOnboardingPage(),
+      '/onboarding-complete': (context) {
+        final result =
+            ModalRoute.of(context)?.settings.arguments as OnboardingResult? ??
+            OnboardingResult(
+              businessType: '',
+              isMultiOperator: false,
+              language: 'en',
+              selectedFeatures: [],
+              platform: AppPlatform.mobile,
+            );
+        return _OnboardingCompleteWrapper(result: result);
+      },
       '/dashboard':
           (context) => _SuspensionAwareDashboardWrapper(
             child: DashboardPage(
@@ -69,101 +122,74 @@ class PostoOnboardingTemplate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: localeState,
-      builder: (context, _) {
-        final isUrdu = localeState.locale.languageCode == 'ur';
-        return MaterialApp(
-          title: 'Posto POS',
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF2563EB),
-              brightness: Brightness.light,
+    return _InheritedOnboardingTemplate(
+      data: this,
+      child: ListenableBuilder(
+        listenable: localeState,
+        builder: (context, _) {
+          final isUrdu = localeState.locale.languageCode == 'ur';
+          return MaterialApp(
+            title: 'Posto POS',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme(
+              context,
+              fontFamily: isUrdu ? 'NotoNastaliqUrdu' : null,
             ),
-            useMaterial3: true,
-            fontFamily: isUrdu ? 'NotoNastaliqUrdu' : 'Roboto',
-            textTheme:
-                isUrdu
-                    ? GoogleFonts.notoNastaliqUrduTextTheme(
-                      TextTheme(
-                        displayLarge: const TextStyle(
-                          height: 1.6,
-                          letterSpacing: -0.5,
-                        ),
-                        displayMedium: const TextStyle(
-                          height: 1.6,
-                          letterSpacing: -0.5,
-                        ),
-                        displaySmall: const TextStyle(
-                          height: 1.6,
-                          letterSpacing: -0.5,
-                        ),
-                        headlineLarge: const TextStyle(
-                          height: 1.5,
-                          letterSpacing: -0.3,
-                        ),
-                        headlineMedium: const TextStyle(
-                          height: 1.5,
-                          letterSpacing: -0.3,
-                        ),
-                        headlineSmall: const TextStyle(
-                          height: 1.5,
-                          letterSpacing: -0.3,
-                        ),
-                        titleLarge: const TextStyle(
-                          height: 1.5,
-                          letterSpacing: -0.2,
-                        ),
-                        titleMedium: const TextStyle(
-                          height: 1.5,
-                          letterSpacing: -0.2,
-                        ),
-                        titleSmall: const TextStyle(
-                          height: 1.5,
-                          letterSpacing: -0.2,
-                        ),
-                        bodyLarge: const TextStyle(
-                          height: 1.7,
-                          letterSpacing: 0.0,
-                        ),
-                        bodyMedium: const TextStyle(
-                          height: 1.7,
-                          letterSpacing: 0.0,
-                        ),
-                        bodySmall: const TextStyle(
-                          height: 1.6,
-                          letterSpacing: 0.0,
-                        ),
-                        labelLarge: const TextStyle(
-                          height: 1.4,
-                          letterSpacing: 0.0,
-                        ),
-                        labelMedium: const TextStyle(
-                          height: 1.4,
-                          letterSpacing: 0.0,
-                        ),
-                        labelSmall: const TextStyle(
-                          height: 1.4,
-                          letterSpacing: 0.0,
-                        ),
-                      ),
-                    )
-                    : null,
-          ),
-          locale: localeState.locale,
-          supportedLocales: const [Locale('en'), Locale('ur')],
-          localizationsDelegates: const [
-            AppLocalizationsDelegate(),
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          routes: buildRoutes(),
-          onGenerateRoute: onGenerateRoute,
-        );
-      },
+            locale: localeState.locale,
+            supportedLocales: const [Locale('en'), Locale('ur')],
+            localizationsDelegates: const [
+              AppLocalizationsDelegate(),
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            routes: buildRoutes(),
+            onGenerateRoute: onGenerateRoute,
+            builder: (context, child) {
+              if (child == null) return const SizedBox.shrink();
+              final route = ModalRoute.of(context);
+              final name = route?.settings.name;
+              final allowPop = name == '/dashboard';
+              WebMetaTags.setThemeColor('#2563EB');
+              return PopScope(
+                canPop: allowPop,
+                onPopInvokedWithResult: (didPop, result) {
+                  if (didPop) return;
+                  if (!allowPop) {
+                    Navigator.of(context).pushReplacementNamed('/dashboard');
+                  }
+                },
+                child: child,
+              );
+            },
+          );
+        },
+      ),
     );
+  }
+}
+
+class _InheritedOnboardingTemplate extends InheritedWidget {
+  final PostoOnboardingTemplate data;
+
+  const _InheritedOnboardingTemplate({
+    required this.data,
+    required super.child,
+  });
+
+  @override
+  bool updateShouldNotify(_InheritedOnboardingTemplate old) => false;
+}
+
+class _OnboardingCompleteWrapper extends StatelessWidget {
+  final OnboardingResult result;
+
+  const _OnboardingCompleteWrapper({required this.result});
+
+  @override
+  Widget build(BuildContext context) {
+    final callback = PostoOnboardingTemplate.of(context);
+    return OnboardingCompletePage(result: result, onComplete: callback);
   }
 }
 
@@ -271,9 +297,9 @@ class _OfflineAwareOrgLoadingPageState
       if (!mounted) return true;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
+        createPlatformPageRoute(
           builder:
-              (_) => _SuspendedTenantPage(
+              (_) => SuspendedTenantPage(
                 organizationId: orgId,
                 onSignOut: _handleSignOut,
               ),
@@ -494,263 +520,12 @@ class _SuspensionAwareDashboardWrapperState
     }
 
     if (_suspended) {
-      return _SuspendedTenantPage(
+      return SuspendedTenantPage(
         organizationId: _authService.currentOrganizationId ?? '',
         onSignOut: _handleSignOut,
       );
     }
 
     return widget.child;
-  }
-}
-
-/// Reusable contact tile used in the support bottom sheet.
-class _SuspendedContactTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconBackground;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _SuspendedContactTile({
-    required this.icon,
-    required this.iconBackground,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: iconBackground,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.copy, size: 18, color: Colors.grey.shade400),
-              const SizedBox(width: 4),
-              Icon(Icons.open_in_new, size: 16, color: Colors.grey.shade400),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Full-screen page shown when a tenant organization's plan has been
-/// suspended by a super admin. Blocks access to the dashboard.
-class _SuspendedTenantPage extends StatelessWidget {
-  final String organizationId;
-  final VoidCallback onSignOut;
-
-  const _SuspendedTenantPage({
-    required this.organizationId,
-    required this.onSignOut,
-  });
-
-  void _showContactSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder:
-          (ctx) => Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Contact Support',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blue.shade200),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: Colors.blue.shade700,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Give us up to 24 hours for a response via WhatsApp or Email.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.blue.shade900,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _SuspendedContactTile(
-                  icon: Icons.phone,
-                  iconBackground: Colors.green.shade50,
-                  iconColor: Colors.green.shade700,
-                  title: '+92 300 8932525',
-                  subtitle: 'WhatsApp',
-                  onTap: () {
-                    Clipboard.setData(
-                      const ClipboardData(text: '+923008932525'),
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Phone number copied'),
-                        behavior: SnackBarBehavior.floating,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                    launchUrl(Uri.parse('https://wa.me/923008932525'));
-                  },
-                ),
-                const SizedBox(height: 12),
-                _SuspendedContactTile(
-                  icon: Icons.email_outlined,
-                  iconBackground: Colors.blue.shade50,
-                  iconColor: Colors.blue.shade700,
-                  title: 'imranafmdc@gmail.com',
-                  subtitle: 'Email',
-                  onTap: () {
-                    Clipboard.setData(
-                      const ClipboardData(text: 'imranafmdc@gmail.com'),
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Email copied'),
-                        behavior: SnackBarBehavior.floating,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                    launchUrl(Uri.parse('mailto:imranafmdc@gmail.com'));
-                  },
-                ),
-              ],
-            ),
-          ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.block, size: 80, color: Colors.red.shade600),
-                const SizedBox(height: 24),
-                const Text(
-                  'Account Suspended',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Your organization\'s plan has been suspended.\n'
-                  'Please contact support to regain access.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: Colors.black87),
-                ),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Sign Out'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red.shade600,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    onPressed: onSignOut,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                GestureDetector(
-                  onTap: () => _showContactSheet(context),
-                  child: Text(
-                    'Need help? Contact your administrator',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

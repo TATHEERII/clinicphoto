@@ -4,14 +4,15 @@ class PermissionPolicy {
   final List<String> roles;
   final List<PermissionAction> actions;
 
-  const PermissionPolicy({
-    required this.roles,
-    required this.actions,
-  });
+  const PermissionPolicy({required this.roles, required this.actions});
 }
 
 class Permissions {
-  static bool can(PermissionPolicy policy, String role, PermissionAction action) {
+  static bool can(
+    PermissionPolicy policy,
+    String role,
+    PermissionAction action,
+  ) {
     return policy.roles.contains(role) && policy.actions.contains(action);
   }
 

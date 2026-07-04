@@ -1,9 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/app_theme.dart';
+import '../core/platform_page_route.dart';
+import '../core/web_meta_tags.dart';
 import '../services/auth_service.dart';
 import '../services/locale_state.dart';
+import '../onboarding/onboarding_language_page.dart';
+import '../auth/email_confirmed_page.dart';
+import '../auth/continue_onboarding_page.dart';
+import '../auth/reset_password_page.dart';
+import '../auth/login_page.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
@@ -18,11 +27,15 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(statusBarBrightness: Brightness.light),
+    );
     _authSubscription = _authService.authStateChanges.listen(
       _handleAuthStateChange,
     );
-    _checkFirstLaunch();
     _handlePasswordRecovery();
+    _handleEmailConfirmation();
+    _checkFirstLaunch();
   }
 
   Future<void> _checkFirstLaunch() async {
@@ -30,13 +43,45 @@ class _AuthGateState extends State<AuthGate> {
     await localeState.load();
     if (!mounted) return;
 
-    if (!localeState.hasLocale) {
-      // First launch — redirect to language selection
+    final uri = Uri.base;
+
+    if (_authService.isPasswordRecoveryCallback(uri)) {
+      await _authService.exchangeRecoveryCode(uri);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const _FirstLaunchLanguagePage()),
+          createPlatformPageRoute(builder: (_) => const ResetPasswordPage()),
+        );
+      });
+      return;
+    }
+
+    // Don't show language page if there's a password recovery or email confirmation in URL
+    if (uri.hasFragment || uri.queryParameters.containsKey('type')) {
+      final fragmentParams =
+          uri.hasFragment
+              ? Uri.splitQueryString(uri.fragment)
+              : <String, String>{};
+      final type = fragmentParams['type'] ?? uri.queryParameters['type'];
+
+      // Let password recovery and email confirmation handlers take precedence
+      if (type == 'recovery' ||
+          type == 'signup' ||
+          type == 'email_confirmed' ||
+          fragmentParams['error'] == 'access_denied') {
+        return;
+      }
+    }
+
+    if (!localeState.hasLocale) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          createPlatformPageRoute(
+            builder: (_) => const OnboardingLanguagePage(isFirstLaunch: true),
+          ),
         );
       });
     } else {
@@ -64,7 +109,12 @@ class _AuthGateState extends State<AuthGate> {
       if (recoveryType == 'recovery' || hasRecoveryError) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            Navigator.pushReplacementNamed(context, '/reset-password');
+            Navigator.pushReplacement(
+              context,
+              createPlatformPageRoute(
+                builder: (_) => const ResetPasswordPage(),
+              ),
+            );
           }
         });
         return;
@@ -73,7 +123,59 @@ class _AuthGateState extends State<AuthGate> {
 
     if (isRecoveryType && mounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.pushReplacementNamed(context, '/reset-password');
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            createPlatformPageRoute(builder: (_) => const ResetPasswordPage()),
+          );
+        }
+      });
+    }
+  }
+
+  Future<void> _handleEmailConfirmation() async {
+    final uri = Uri.base;
+    final params = uri.queryParameters;
+
+    // Check for signup confirmation in URL fragment
+    final isSignupType = params['type'] == 'signup';
+
+    if (uri.hasFragment) {
+      final fragment = uri.fragment;
+      final fragmentParams = Uri.splitQueryString(fragment);
+
+      final confirmationType = fragmentParams['type'] ?? params['type'];
+      final hasRefreshToken = fragmentParams.containsKey('refresh_token');
+
+      // type=signup with a valid token means email was confirmed
+      if ((confirmationType == 'signup' ||
+              confirmationType == 'email_confirmed') &&
+          hasRefreshToken) {
+        final email = fragmentParams['email'] ?? '';
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            Navigator.pushReplacement(
+              context,
+              createPlatformPageRoute(
+                builder: (_) => EmailConfirmedPage(email: email),
+              ),
+            );
+          }
+        });
+        return;
+      }
+    }
+
+    if (isSignupType && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            createPlatformPageRoute(
+              builder: (_) => EmailConfirmedPage(email: params['email'] ?? ''),
+            ),
+          );
+        }
       });
     }
   }
@@ -82,9 +184,83 @@ class _AuthGateState extends State<AuthGate> {
     if (state.event == AuthChangeEvent.passwordRecovery) {
       Future.delayed(Duration.zero, () {
         if (mounted) {
-          Navigator.pushReplacementNamed(context, '/reset-password');
+          Navigator.pushReplacement(
+            context,
+            createPlatformPageRoute(builder: (_) => const ResetPasswordPage()),
+          );
         }
       });
+      return;
+    }
+
+    if ((state.event == AuthChangeEvent.signedIn ||
+            state.event == AuthChangeEvent.tokenRefreshed) &&
+        !_authService.shouldSuppressNavigation) {
+      // Check if this is a fresh sign-in after email confirmation.
+      // On web, Supabase SDK processes the URL fragment and fires signedIn,
+      // so by the time we get here, the fragment is already consumed.
+      // We detect this by checking if the user has no organizations yet.
+      final user = state.session?.user;
+
+      // Check URL for confirmation fragments (race-safe: SDK may not have consumed it yet)
+      final uri = Uri.base;
+      if (uri.hasFragment) {
+        final fragmentParams = Uri.splitQueryString(uri.fragment);
+        final confirmationType = fragmentParams['type'] ?? '';
+        if ((confirmationType == 'signup' ||
+                confirmationType == 'email_confirmed') &&
+            fragmentParams.containsKey('refresh_token')) {
+          final email = fragmentParams['email'] ?? user?.email ?? '';
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                createPlatformPageRoute(
+                  builder: (_) => EmailConfirmedPage(email: email),
+                ),
+              );
+            }
+          });
+          return;
+        }
+      }
+
+      // Fallback: if the user's email was just confirmed (no orgs yet),
+      // route to continue-onboarding
+      if (user != null && user.emailConfirmedAt != null) {
+        _checkAndRedirectAfterConfirmation();
+      } else if (user != null && user.emailConfirmedAt == null) {
+        // User is signed in but email not confirmed (e.g. via PKCE flow
+        // where session is automatically created after confirmation).
+        // This shouldn't happen normally, but guard against it.
+      }
+    }
+  }
+
+  /// After email confirmation, checks if the user has an organization.
+  /// If not, redirects to the continue-onboarding flow.
+  Future<void> _checkAndRedirectAfterConfirmation() async {
+    try {
+      final orgs = await _authService.loadUserOrganizations();
+      if (!mounted) return;
+
+      if (orgs.isEmpty) {
+        Navigator.pushReplacement(
+          context,
+          createPlatformPageRoute(
+            builder: (_) => const ContinueOnboardingPage(),
+          ),
+        );
+      } else {
+        Navigator.pushReplacementNamed(context, '/loading');
+      }
+    } catch (_) {
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          createPlatformPageRoute(builder: (_) => const LoginPage()),
+        );
+      }
     }
   }
 
@@ -93,7 +269,14 @@ class _AuthGateState extends State<AuthGate> {
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, route);
+      if (route == '/login') {
+        Navigator.pushReplacement(
+          context,
+          createPlatformPageRoute(builder: (_) => const LoginPage()),
+        );
+      } else {
+        Navigator.pushReplacementNamed(context, route);
+      }
     });
   }
 
@@ -105,142 +288,34 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.store, size: 64, color: const Color(0xFF2563EB)),
-            const SizedBox(height: 16),
-            const Text(
-              'Posto POS',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF2563EB),
-              ),
-            ),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FirstLaunchLanguagePage extends StatelessWidget {
-  const _FirstLaunchLanguagePage();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Icon(Icons.store, size: 80, color: theme.primaryColor),
-                const SizedBox(height: 16),
-                Text(
-                  'Welcome to Posto POS',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.primaryColor,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Please select your preferred language to continue',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-                ),
-                const SizedBox(height: 40),
-                _LanguageOption(
-                  title: 'English',
-                  subtitle: 'English',
-                  icon: Icons.translate,
-                  onTap: () => _selectLanguage(context, 'en'),
-                ),
-                const SizedBox(height: 16),
-                _LanguageOption(
-                  title: 'Urdu',
-                  subtitle: 'اردو',
-                  icon: Icons.translate,
-                  onTap: () => _selectLanguage(context, 'ur'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _selectLanguage(BuildContext context, String languageCode) async {
-    await LocaleState().setLocale(Locale(languageCode));
-    if (!context.mounted) return;
-    Navigator.pushReplacementNamed(context, '/login');
-  }
-}
-
-class _LanguageOption extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _LanguageOption({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
+    WebMetaTags.setTitle('Posto POS');
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 40, color: Theme.of(context).primaryColor),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(color: Colors.grey.shade600),
-                    ),
-                  ],
+              TweenAnimationBuilder(
+                tween: Tween<double>(begin: 0.8, end: 1.0),
+                duration: const Duration(milliseconds: 1200),
+                curve: Curves.easeInOut,
+                builder: (context, value, child) {
+                  return Transform.scale(scale: value, child: child);
+                },
+                child: Icon(Icons.store, size: 64, color: AppColors.primary),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Posto POS',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_ios,
-                color: Theme.of(context).primaryColor,
-              ),
+              const SizedBox(height: 24),
+              const CircularProgressIndicator(color: AppColors.primary),
             ],
           ),
         ),

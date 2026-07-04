@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../core/app_theme.dart';
 import '../core/localization/app_localization.dart';
+import '../core/platform_page_route.dart';
 import '../modules/business_module_template.dart';
 import '../services/locale_state.dart';
 import 'business_type_page.dart';
 
+@Deprecated('Use OnboardingLanguagePage instead')
 class LanguageSelectionPage extends StatelessWidget {
   final List<BusinessModuleTemplate> modules;
   final String orgName;
@@ -16,8 +19,8 @@ class LanguageSelectionPage extends StatelessWidget {
     super.key,
     required this.modules,
     required this.orgName,
-    required this.fullName,
     required this.phone,
+    required this.fullName,
     required this.email,
     required this.password,
   });
@@ -36,18 +39,14 @@ class LanguageSelectionPage extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.language,
-                  size: 64,
-                  color: Theme.of(context).primaryColor,
-                ),
+                Icon(Icons.language, size: 64, color: AppColors.primary),
                 const SizedBox(height: 16),
                 Text(
                   l10n.get('language_selection'),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: Theme.of(context).primaryColor,
+                    color: AppColors.primary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -84,17 +83,7 @@ class LanguageSelectionPage extends StatelessWidget {
     LocaleState().setLocale(Locale(languageCode));
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => BusinessTypePage(
-          modules: modules,
-          orgName: orgName,
-          fullName: fullName,
-          phone: phone,
-          email: email,
-          password: password,
-          language: languageCode,
-        ),
-      ),
+      createPlatformPageRoute(builder: (_) => const BusinessTypePage()),
     );
   }
 }
@@ -124,7 +113,7 @@ class _LanguageCard extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Row(
             children: [
-              Icon(icon, size: 40, color: Theme.of(context).primaryColor),
+              Icon(icon, size: 40, color: AppColors.primary),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -139,10 +128,7 @@ class _LanguageCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_ios,
-                color: Theme.of(context).primaryColor,
-              ),
+              Icon(Icons.arrow_forward_ios, color: AppColors.primary),
             ],
           ),
         ),

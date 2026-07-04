@@ -66,6 +66,11 @@ class AppLocalizations {
       'sign_in': 'Sign In',
       'terms_of_service':
           'By creating a workspace, you agree to our Terms of Service',
+      'terms_agree_required': 'Please agree to the Terms & Conditions',
+      'org_name_unavailable':
+          'This organization name is already taken. Please choose another.',
+      'email_already_registered':
+          'This email is already registered. Please use a different email or sign in.',
       'restaurant': 'Restaurant & Cafe',
       'retail': 'Retail & Fashion',
       'grocery': 'Grocery & Supermarket',
@@ -124,6 +129,19 @@ class AppLocalizations {
       'verify_email_cta': 'I\'ve verified my email — Sign In',
       'verify_email_hint':
           'Didn\'t receive the email? Check your spam folder or contact support.',
+      'verify_email_unconfirmed_subtitle':
+          'Your email has not been confirmed yet. Please check your inbox or resend the confirmation email.',
+      'resend_email': 'Resend Confirmation Email',
+      'email_confirmed_title': 'Email Verified!',
+      'email_confirmed_subtitle':
+          'Your email has been confirmed. Continue setting up your workspace.',
+      'continue_setup_title': 'Continue Your Setup',
+      'continue_setup_subtitle':
+          'Great, your email is verified! Let\'s pick up where you left off.',
+      'no_draft_title': 'No Setup in Progress',
+      'no_draft_subtitle':
+          'We couldn\'t find a previous setup draft. Please start a new signup.',
+      'start_fresh': 'Start a fresh signup',
     },
     'ur': {
       'app_name': 'پوسٹو POS',
@@ -186,54 +204,11 @@ class AppLocalizations {
       'sign_in': 'سائن ان',
       'terms_of_service':
           'ورک سپیس بناتے ہوئے آپ ہماری سروس کی شرائط سے اتفاق کرتے ہیں',
-      'restaurant': 'ریسٹورنٹ اور کافی',
-      'retail': 'ریٹیل اور فیشن',
-      'grocery': 'گروسری اور سپر مارکیٹ',
-      'pharmacy': 'صحت و خوبصورتی / فارمیسی',
-      'general': 'جنرل / دیگر',
-      'restaurant_desc': 'فوڈ، مشروبات، ڈیزرٹس',
-      'retail_desc': 'کپڑے، ایکسسریز، جوتے',
-      'grocery_desc': 'فوڈ آئٹمز، سبزیاں، ہوم یوز',
-      'pharmacy_desc': 'دوائی، سپلیمنٹس، کاسمیٹکس',
-      'general_desc': 'میکسڈ آئٹمز، گیفٹس، سروسز',
-      'empty_dashboard_title': 'ورک سپیس تیار',
-      'empty_dashboard_subtitle':
-          'آپ کا آن بورڈنگ شیل منسلک ہے۔ POS، انوینٹری، آرڈرز یا رپورٹنگ شروع کرنے کے لیے بزنس ماڈیول شامل کریں۔',
-      'add_first_module': 'اپنا پہلا بزنس ماڈیول شامل کریں',
-      'role': 'کردار',
-      'login_title': 'اپنے اکاؤنٹ میں سائن ان کریں',
-      'forgot_password': 'پاسورڈ بھول گئے؟',
-      'forgot_password_enter_email': 'پہلے اپنا ای میل ایڈریس داخل کریں',
-      'forgot_password_invalid': 'براہ کرم درست ای میل ایڈریس داخل کریں',
-      'forgot_password_sent':
-          'پاسورڈ ری سیٹ لنک \$email پر بھیج دیا گیا۔ اپنا ان باکس چیک کریں۔',
-      'forgot_password_error':
-          'ری سیٹ ای میل بھیجنے میں ناکامی۔ دوبارہ کوشش کریں۔',
-      'login_button': 'سائن ان',
-      'create_account': 'اکاؤنٹ بنائیں',
-      'need_help': 'مدد چاہیے؟ اپنے ایڈمنسٹریٹر سے رابطہ کریں',
-      'remember_me': 'مجھے یاد رکھیں',
-      'no_account': 'اکاؤنٹ نہیں ہے؟',
-      'reset_password_title': 'پاسورڈ ری سیٹ کریں',
-      'reset_password_subtitle': 'نیا پاسورڈ نیچے داخل کریں',
-      'new_password': 'نیا پاسورڈ',
-      'new_password_hint': 'نیا پاسورڈ داخل کریں',
-      'reset_password_button': 'پاسورڈ ری سیٹ کریں',
-      'back_to_login': 'لاگ ان پر واٹ کریں',
-      'password_reset_success': 'پاسورڈ کامیابی سے ری سیٹ ہو گیا',
-      'operator_selection': 'آپریٹر سیٹ اپ',
-      'operator_selection_subtitle': 'آپ اس ورک سپیس کو کیسے چلائیں گے؟',
-      'solo_operator': 'سولو آپریٹر',
-      'solo_operator_desc':
-          'میں خود بزنس چلاؤں گا۔ فی الحال اضافی سٹاف کی ضرورت نہیں۔',
-      'multi_operator': 'ملٹی آپریٹر',
-      'multi_operator_desc':
-          'میرے پاس متعدد سٹاف ممبرز (کیشیئرز، ویٹرز، مینیجرز) ہوں گے جو یہ سسٹم استعمال کریں گے۔',
-      'continue_setup': 'جاری رکھیں',
-      'contact_support': 'سپورٹ سے رابطہ کریں',
-      'contact_delay_message':
-          'رابطہ کرنے کا شکریہ۔ براہ کرم نوٹ کریں کہ ہمارے جواب میں معمولی تاخیر ہو سکتی ہے۔ ہم کسی بھی تکلیف کے لیے معذرت خواہ ہیں اور آپ کے صبر کی تعریف کرتے ہیں۔',
-      'copied_phone': 'فون نمبر کاپی ہو گیا',
+      'terms_agree_required': 'براہ کرم شرائط و ضوابط سے اتفاق کریں',
+      'org_name_unavailable':
+          'یہ ورگنائزیشن کا نام پہلے سے استعمال میں ہے۔ براہ کرم دوسرا نام منتخب کریں۔',
+      'email_already_registered':
+          'یہ ای میل پہلے سے رجسٹرڈ ہے۔ براہ کرم دوسری ای میل استعمال کریں یا سائن ان کریں۔',
       'copied_email': 'ای میل کاپی ہو گئی',
       'account_details': 'اکاؤنٹ کی تفصیلات',
       'business_type': 'کاروبار کی قسم',

@@ -5,10 +5,7 @@ class ModuleRegistry {
   final List<BusinessModuleTemplate> templates;
   final List<BusinessPack> packs;
 
-  const ModuleRegistry({
-    required this.templates,
-    this.packs = const [],
-  });
+  const ModuleRegistry({required this.templates, this.packs = const []});
 
   BusinessModuleTemplate? getTemplate(String id) {
     return templates.firstWhereOrNull((template) => template.id == id);

@@ -14,7 +14,7 @@ class SupabaseRepository<T> implements Repository<T> {
   final String tableName;
   final T Function(Map<String, dynamic>) fromJson;
   final Map<String, dynamic> Function(T) toJson;
-  
+
   SupabaseRepository({
     required this.tableName,
     required this.fromJson,
@@ -29,7 +29,10 @@ class SupabaseRepository<T> implements Repository<T> {
 
   @override
   Future<T?> getById(String id) async {
-    final response = await Supabase.instance.client.from(tableName).select().eq('id', id);
+    final response = await Supabase.instance.client
+        .from(tableName)
+        .select()
+        .eq('id', id);
     if (response.isEmpty) return null;
     return fromJson(response.first);
   }
@@ -38,7 +41,7 @@ class SupabaseRepository<T> implements Repository<T> {
   Future<void> create(T item) async {
     final data = toJson(item);
     final hasConnection = await _hasConnection();
-    
+
     if (hasConnection) {
       await Supabase.instance.client.from(tableName).insert(data);
     } else {
@@ -55,7 +58,7 @@ class SupabaseRepository<T> implements Repository<T> {
     final data = toJson(item);
     final id = data['id'];
     final hasConnection = await _hasConnection();
-    
+
     if (hasConnection) {
       await Supabase.instance.client.from(tableName).update(data).eq('id', id);
     } else {
@@ -70,7 +73,7 @@ class SupabaseRepository<T> implements Repository<T> {
   @override
   Future<void> delete(String id) async {
     final hasConnection = await _hasConnection();
-    
+
     if (hasConnection) {
       await Supabase.instance.client.from(tableName).delete().eq('id', id);
     } else {

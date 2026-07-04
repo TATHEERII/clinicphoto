@@ -57,10 +57,176 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    return _supabase.auth.signUp(email: email, password: password);
+    if (email.isEmpty || password.isEmpty) {
+      throw Exception('Email and password are required');
+    }
+    return _supabase.auth.signUp(
+      email: email,
+      password: password,
+      emailRedirectTo: buildRedirectUrl(path: '/email-confirmed'),
+    );
   }
 
+  /// Returns the appropriate redirect URL for the current app origin.
+  String buildRedirectUrl({required String path}) {
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final baseUri = Uri.base;
+    final isWebOrigin = baseUri.scheme == 'http' || baseUri.scheme == 'https';
+
+    if (isWebOrigin) {
+      final origin = baseUri.origin;
+      return origin;
+    }
+
+    return 'https://lxwrwhsdauzryjtemfnq.supabase.co$normalizedPath';
+  }
+
+  Uri _normalizeRecoveryUri(Uri uri) {
+    if (uri.path.toLowerCase() == '/reset-password' &&
+        uri.queryParameters.containsKey('code')) {
+      return uri.replace(fragment: '');
+    }
+
+    if (uri.hasFragment) {
+      final fragment = uri.fragment;
+      final fragmentParams = Uri.splitQueryString(fragment);
+      if (fragmentParams.containsKey('access_token') &&
+          fragmentParams['type'] == 'recovery') {
+        return uri.replace(
+          path: '/reset-password',
+          query: fragment,
+          fragment: '',
+        );
+      }
+
+      if (fragment.startsWith('/')) {
+        final fragmentUri = Uri.parse(fragment);
+        if (fragmentUri.path.toLowerCase() == '/reset-password' &&
+            fragmentUri.queryParameters.containsKey('code')) {
+          return fragmentUri;
+        }
+      }
+    }
+
+    return uri;
+  }
+
+  bool isPasswordRecoveryCallback(Uri uri) {
+    final normalizedUri = _normalizeRecoveryUri(uri);
+    final hasCode = normalizedUri.queryParameters.containsKey('code');
+    final hasAccessToken = normalizedUri.queryParameters.containsKey(
+      'access_token',
+    );
+    final isRecoveryType = normalizedUri.queryParameters['type'] == 'recovery';
+
+    return normalizedUri.path.toLowerCase() == '/reset-password' &&
+        ((hasCode || (hasAccessToken && isRecoveryType)) ||
+            normalizedUri.queryParameters['type'] == 'recovery');
+  }
+
+  Future<void> exchangeRecoveryCode(Uri uri) async {
+    final normalizedUri = _normalizeRecoveryUri(uri);
+    if (!isPasswordRecoveryCallback(normalizedUri)) return;
+
+    try {
+      await _supabase.auth.getSessionFromUrl(normalizedUri);
+    } catch (_) {
+      // The page will still render and surface the recovery error if the link is invalid.
+    }
+  }
+
+  /// Returns true if the current user's email has not been confirmed yet.
+  bool get needsEmailConfirmation {
+    final user = currentUser;
+    if (user == null) return false;
+    return user.emailConfirmedAt == null;
+  }
+
+  @Deprecated('Use createOrganizationFromState(OnboardingState) instead')
   Future<Organization> createOrganizationAfterSignUp({
+    required String name,
+    required String businessType,
+    required String language,
+    List<String> features = const [],
+  }) async {
+    return createOrganizationFromState(
+      name: name,
+      businessType: businessType,
+      language: language,
+      features: features,
+    );
+  }
+
+  Future<bool> isOrgNameAvailable(String name) async {
+    try {
+      final exists = await _supabase.rpc(
+        'check_org_name_exists',
+        params: {'p_name': name},
+      );
+      return !(exists as bool);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _suppressAuthNavigation = false;
+  DateTime? _suppressUntil;
+
+  void suppressAuthNavigation(Duration duration) {
+    _suppressUntil = DateTime.now().add(duration);
+    _suppressAuthNavigation = true;
+  }
+
+  bool get shouldSuppressNavigation {
+    if (!_suppressAuthNavigation) return false;
+    if (_suppressUntil != null && DateTime.now().isAfter(_suppressUntil!)) {
+      _suppressAuthNavigation = false;
+      _suppressUntil = null;
+      return false;
+    }
+    return true;
+  }
+
+  Future<bool> isEmailAvailable(String email) async {
+    try {
+      final exists = await _supabase.rpc(
+        'check_email_exists',
+        params: {'p_email': email},
+      );
+      return !(exists as bool);
+    } catch (_) {
+      return isEmailAvailableNoSideEffect(email);
+    }
+  }
+
+  /// Check email availability WITHOUT creating a session by using
+  /// a lightweight auth sign-in attempt with a dummy password.
+  Future<bool> isEmailAvailableNoSideEffect(String email) async {
+    try {
+      await _supabase.auth.signInWithPassword(
+        email: email,
+        password: '___check_impossible___',
+      );
+      return true;
+    } on AuthApiException catch (e) {
+      final code = e.code?.toLowerCase() ?? '';
+      if (code.contains('invalid_credentials') ||
+          code.contains('wrong_password')) {
+        return true;
+      }
+      if (code.contains('already') ||
+          code.contains('exists') ||
+          code.contains('duplicate') ||
+          code.contains('user_already_exists')) {
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<Organization> createOrganizationFromState({
     required String name,
     required String businessType,
     required String language,
@@ -99,8 +265,15 @@ class AuthService {
     return orgs;
   }
 
+  Future<void> resendConfirmationEmail({required String email}) async {
+    await _supabase.auth.resend(type: OtpType.signup, email: email);
+  }
+
   Future<void> resetPassword({required String email}) async {
-    await _supabase.auth.resetPasswordForEmail(email);
+    await _supabase.auth.resetPasswordForEmail(
+      email,
+      redirectTo: buildRedirectUrl(path: '/reset-password'),
+    );
   }
 
   Future<UserResponse?> updatePassword({required String newPassword}) async {

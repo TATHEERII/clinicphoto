@@ -1,119 +1,197 @@
 import 'package:flutter/material.dart';
-import '../core/localization/app_localization.dart';
-import '../modules/business_module_template.dart';
-import '../widgets/custom_button.dart';
-import '../widgets/step_indicator.dart';
-import 'operator_selection_page.dart';
+import 'package:posto_onboarding_template/src/core/app_theme.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:posto_onboarding_template/src/core/onboarding_notifier.dart';
+import 'package:posto_onboarding_template/src/core/localization/app_localization.dart';
+import 'package:posto_onboarding_template/src/core/responsive_metrics.dart';
+import 'package:posto_onboarding_template/src/core/platform_page_route.dart';
+import 'package:posto_onboarding_template/src/core/web_meta_tags.dart';
+import 'package:posto_onboarding_template/src/modules/business_module_template.dart';
+import 'package:posto_onboarding_template/src/onboarding/operator_selection_page.dart';
+import 'package:posto_onboarding_template/src/utils/haptic_helper.dart';
+import 'package:posto_onboarding_template/src/widgets/adaptive_app_bar.dart';
+import 'package:posto_onboarding_template/src/widgets/custom_button.dart';
+import 'package:posto_onboarding_template/src/widgets/keyboard_actions.dart';
+import 'package:posto_onboarding_template/src/widgets/responsive_container.dart';
+import 'package:posto_onboarding_template/src/widgets/step_indicator.dart';
+import 'package:posto_onboarding_template/src/widgets/platform_card.dart';
 
-class BusinessTypePage extends StatefulWidget {
-  final List<BusinessModuleTemplate> modules;
-  final String orgName;
-  final String fullName;
-  final String phone;
-  final String email;
-  final String password;
-  final String language;
-
-  const BusinessTypePage({
-    super.key,
-    required this.modules,
-    required this.orgName,
-    required this.fullName,
-    required this.phone,
-    required this.email,
-    required this.password,
-    this.language = 'en',
-  });
+class BusinessTypePage extends ConsumerStatefulWidget {
+  const BusinessTypePage({super.key});
 
   @override
-  State<BusinessTypePage> createState() => _BusinessTypePageState();
+  ConsumerState<BusinessTypePage> createState() => _BusinessTypePageState();
 }
 
-class _BusinessTypePageState extends State<BusinessTypePage> {
+class _BusinessTypePageState extends ConsumerState<BusinessTypePage> {
   String? _selectedType;
-
-  void _handleContinue() {
-    if (_selectedType == null) return;
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (_) => OperatorSelectionPage(
-              modules: widget.modules,
-              orgName: widget.orgName,
-              fullName: widget.fullName,
-              phone: widget.phone,
-              email: widget.email,
-              password: widget.password,
-              language: widget.language,
-              businessType: _selectedType!,
-            ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
+    WebMetaTags.setTitle('Posto POS - Select Module');
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final modules =
-        widget.modules.isEmpty ? DefaultBusinessModules.all() : widget.modules;
+    final modules = DefaultBusinessModules.all();
+    final metrics = ResponsiveMetrics.of(context);
+    final notifier = ref.read(onboardingStateProvider.notifier);
+
+    final illustrationContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.store, size: 80, color: theme.primaryColor),
+        const SizedBox(height: 20),
+        Text(
+          l10n.get('select_module'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.get('select_module_subtitle'),
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+        ),
+      ],
+    );
+
+    if (metrics.useSideBySideLayout) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AdaptiveAppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: l10n.get('module_selection'),
+        ),
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 45,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: illustrationContent,
+              ),
+            ),
+            const SizedBox(width: 48),
+            Expanded(
+              flex: 55,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(0, 32, 32, 32),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 800),
+                  child: _buildDesktopLayout(modules, l10n, notifier),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(l10n.get('module_selection')),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        foregroundColor: theme.primaryColor,
+      appBar: AdaptiveAppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
+        title: l10n.get('module_selection'),
       ),
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            StepIndicator(
-              currentStep: 1,
-              totalSteps: 3,
-              labels: [
-                l10n.get('account_details'),
-                l10n.get('business_type'),
-                l10n.get('operator_setup'),
-              ],
-            ),
-            Icon(Icons.store, size: 64, color: theme.primaryColor),
-            const SizedBox(height: 12),
-            Text(
-              l10n.get('select_module'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l10n.get('select_module_subtitle'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 20),
-            ...modules.map((m) => _buildModuleCard(m, l10n)),
-            const SizedBox(height: 20),
-            CustomButton(
-              text: l10n.get('continue_setup'),
-              isLoading: false,
-              icon: Icons.arrow_forward,
-              onPressed: _selectedType != null ? _handleContinue : null,
-            ),
-          ],
+        child: ResponsiveContainer(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              illustrationContent,
+              const SizedBox(height: 24),
+              _buildMobileLayout(modules, l10n, notifier),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopLayout(
+    List<BusinessModuleTemplate> modules,
+    AppLocalizations l10n,
+    OnboardingNotifier notifier,
+  ) {
+    return OnboardingKeyboardActions(
+      onSubmit: () => _handleContinue(context, notifier),
+      onBack: () => Navigator.pop(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StepIndicator(
+            currentStep: 1,
+            totalSteps: 3,
+            labels: [
+              l10n.get('account_details'),
+              l10n.get('business_type'),
+              l10n.get('operator_setup'),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children:
+                modules.map((m) => _buildGridModuleCard(m, l10n)).toList(),
+          ),
+          const SizedBox(height: 20),
+          CustomButton(
+            text: l10n.get('continue_setup'),
+            isLoading: false,
+            icon: Icons.arrow_forward,
+            onPressed: () => _handleContinue(context, notifier),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileLayout(
+    List<BusinessModuleTemplate> modules,
+    AppLocalizations l10n,
+    OnboardingNotifier notifier,
+  ) {
+    return OnboardingKeyboardActions(
+      onSubmit: () => _handleContinue(context, notifier),
+      onBack: () => Navigator.pop(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StepIndicator(
+            currentStep: 1,
+            totalSteps: 3,
+            labels: [
+              l10n.get('account_details'),
+              l10n.get('business_type'),
+              l10n.get('operator_setup'),
+            ],
+          ),
+          const SizedBox(height: 20),
+          ...modules.map(
+            (m) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildModuleCard(m, l10n),
+            ),
+          ),
+          const SizedBox(height: 20),
+          CustomButton(
+            text: l10n.get('continue_setup'),
+            isLoading: false,
+            icon: Icons.arrow_forward,
+            onPressed: () => _handleContinue(context, notifier),
+          ),
+        ],
       ),
     );
   }
@@ -122,66 +200,190 @@ class _BusinessTypePageState extends State<BusinessTypePage> {
     BusinessModuleTemplate module,
     AppLocalizations l10n,
   ) {
-    final theme = Theme.of(context);
     final isSelected = _selectedType == module.id;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedType = module.id),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color:
-                isSelected
-                    ? theme.primaryColor.withValues(alpha: 0.08)
-                    : Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected ? theme.primaryColor : Colors.grey.shade200,
-              width: isSelected ? 2 : 1,
-            ),
-          ),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: PlatformCard(
+        onTap: () {
+          HapticHelper.selectionClick();
+          setState(() => _selectedType = module.id);
+        },
+        selected: isSelected,
+        borderRadius: BorderRadius.circular(16),
+        padding: EdgeInsets.zero,
+        child: IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                module.icon,
-                size: 32,
-                color: isSelected ? theme.primaryColor : Colors.grey.shade600,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.get(module.id),
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: isSelected ? theme.primaryColor : Colors.black87,
-                      ),
-                    ),
-                    Text(
-                      l10n.get('${module.id}_desc'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                  ],
+              Container(
+                width: 48,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color:
+                      isSelected
+                          ? AppColors.primary.withValues(alpha: 0.1)
+                          : Colors.grey.shade50,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(16),
+                  ),
+                ),
+                child: Icon(
+                  module.icon,
+                  size: 24,
+                  color: isSelected ? AppColors.primary : Colors.grey.shade600,
                 ),
               ),
-              Icon(
-                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-                color: isSelected ? theme.primaryColor : Colors.grey.shade300,
-                size: 22,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        l10n.get(module.id),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              isSelected
+                                  ? AppColors.primary
+                                  : AppColors.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.get('${module.id}_desc'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color:
+                              isSelected
+                                  ? AppColors.primary.withValues(alpha: 0.7)
+                                  : AppColors.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (isSelected)
+                const Padding(
+                  padding: EdgeInsets.only(right: 12),
+                  child: Icon(
+                    Icons.check_circle,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGridModuleCard(
+    BusinessModuleTemplate module,
+    AppLocalizations l10n,
+  ) {
+    final isSelected = _selectedType == module.id;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: SizedBox(
+        width: 280,
+        child: PlatformCard(
+          onTap: () {
+            HapticHelper.selectionClick();
+            setState(() => _selectedType = module.id);
+          },
+          selected: isSelected,
+          borderRadius: BorderRadius.circular(16),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color:
+                          isSelected
+                              ? AppColors.primary.withValues(alpha: 0.1)
+                              : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      module.icon,
+                      size: 24,
+                      color:
+                          isSelected ? AppColors.primary : Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      l10n.get(module.id),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color:
+                            isSelected
+                                ? AppColors.primary
+                                : AppColors.onSurface,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_circle,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.get('${module.id}_desc'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color:
+                      isSelected
+                          ? AppColors.primary.withValues(alpha: 0.7)
+                          : AppColors.onSurfaceVariant,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  void _handleContinue(BuildContext context, OnboardingNotifier notifier) {
+    if (_selectedType == null) return;
+
+    notifier.updateField(businessType: _selectedType!);
+    notifier.nextStep();
+
+    Navigator.pushReplacement(
+      context,
+      createPlatformPageRoute(builder: (_) => const OperatorSelectionPage()),
     );
   }
 }

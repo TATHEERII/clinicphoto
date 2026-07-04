@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import '../core/localization/app_localization.dart';
+import '../core/app_theme.dart';
 import '../core/navigation_builder.dart';
+import '../widgets/side_by_side_layout.dart';
 import '../modules/module_registry.dart';
 import '../services/auth_service.dart';
 import '../services/organization_service.dart';
+import '../widgets/adaptive_app_bar.dart';
+import '../widgets/responsive_container.dart';
 
 class EmptyDashboardPage extends StatefulWidget {
   final ModuleRegistry moduleRegistry;
@@ -75,7 +79,8 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final businessType = _businessTypes.isNotEmpty ? _businessTypes.first : 'general';
+    final businessType =
+        _businessTypes.isNotEmpty ? _businessTypes.first : 'general';
     final navItems = NavigationBuilder.buildNavigation(
       packs: _packInfos(),
       businessType: businessType,
@@ -84,10 +89,8 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
     final user = _authService.currentUser;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.get('dashboard')),
-        backgroundColor: theme.primaryColor,
-        foregroundColor: Colors.white,
+      appBar: AdaptiveAppBar(
+        title: l10n.get('dashboard'),
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
@@ -101,33 +104,39 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
         ],
       ),
       drawer: _buildDrawer(context, navItems, l10n),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildProfileCard(context, user?.email ?? 'Unknown User'),
-                  const SizedBox(height: 32),
-                  Text(
-                    l10n.get('empty_dashboard_title'),
-                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.get('empty_dashboard_subtitle'),
-                    style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
-                  ),
-                  const SizedBox(height: 24),
-                  Expanded(
-                    child: widget.emptyStateBuilder != null
-                        ? widget.emptyStateBuilder!(context, businessType)
-                        : _buildEmptyState(context, l10n),
-                  ),
-                ],
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : ResponsiveContainer(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildProfileCard(context, user?.email ?? 'Unknown User'),
+                    const SizedBox(height: 32),
+                    Text(
+                      l10n.get('empty_dashboard_title'),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.get('empty_dashboard_subtitle'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Expanded(
+                      child:
+                          widget.emptyStateBuilder != null
+                              ? widget.emptyStateBuilder!(context, businessType)
+                              : _buildEmptyState(context, l10n),
+                    ),
+                  ],
+                ),
               ),
-            ),
     );
   }
 
@@ -145,7 +154,8 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
               radius: 30,
               backgroundColor: theme.primaryColor,
               child: Text(
-                (_orgName.isNotEmpty ? _orgName[0] : _initialFor(email)).toUpperCase(),
+                (_orgName.isNotEmpty ? _orgName[0] : _initialFor(email))
+                    .toUpperCase(),
                 style: const TextStyle(
                   fontSize: 24,
                   color: Colors.white,
@@ -161,7 +171,10 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
                   if (_orgName.isNotEmpty)
                     Text(
                       _orgName,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   if (_orgName.isNotEmpty) const SizedBox(height: 2),
                   Text(
@@ -169,12 +182,18 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
                     style: TextStyle(
                       fontSize: _orgName.isNotEmpty ? 14 : 18,
                       color: _orgName.isNotEmpty ? Colors.grey.shade600 : null,
-                      fontWeight: _orgName.isNotEmpty ? FontWeight.normal : FontWeight.bold,
+                      fontWeight:
+                          _orgName.isNotEmpty
+                              ? FontWeight.normal
+                              : FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: theme.primaryColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
@@ -198,30 +217,48 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
   }
 
   Widget _buildEmptyState(BuildContext context, AppLocalizations l10n) {
+    final content = Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.add_business_outlined,
+              size: 48,
+              color: AppColors.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.get('add_first_module'),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.get('empty_dashboard_subtitle'),
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      ),
+    );
+
     return SingleChildScrollView(
       child: Center(
-        child: Card(
-          elevation: 2,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.add_business_outlined, size: 48, color: Theme.of(context).primaryColor),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.get('add_first_module'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.get('empty_dashboard_subtitle'),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
-                ),
-              ],
-            ),
+        child: SideBySideLayout(
+          left: Icon(
+            Icons.add_business_outlined,
+            size: 120,
+            color: AppColors.primary.withValues(alpha: 0.1),
           ),
+          right: content,
+          splitRatio: 0.4,
         ),
       ),
     );
@@ -250,7 +287,11 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
               children: [
                 Text(
                   _orgName.isNotEmpty ? _orgName : l10n.get('app_name'),
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -320,7 +361,8 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
     return widget.moduleRegistry.packs.map((pack) {
       return (
         id: pack.id,
-        buildNavItems: (userRole) => pack.buildNavigationItems(userRole: userRole),
+        buildNavItems:
+            (userRole) => pack.buildNavigationItems(userRole: userRole),
       );
     }).toList();
   }

@@ -251,6 +251,23 @@ packs: [
 
 ---
 
+## Web Setup: Flutter Secure Storage Locksmith (Web)
+
+When using this package on Flutter Web, you must set up the `locksmith` service worker for `flutter_secure_storage` to work correctly.
+
+1. Install the locksmith package:
+   ```bash
+   flutter pub add locksmith
+   ```
+
+2. If your app uses a custom service worker, ensure `locksmith.js` is imported.
+
+3. For standard Flutter Web builds, the locksmith plugin auto-registers. No additional setup needed if using Flutter 3.29+.
+
+**Note:** If you see "localStorage is not defined" errors on web, ensure you're using `web/index.html` with proper lock support.
+
+---
+
 ## Verification commands
 
 Run these to confirm everything is set up correctly:

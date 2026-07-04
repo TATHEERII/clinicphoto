@@ -64,7 +64,11 @@ class FeatureRegistry {
     }
   }
 
-  void setTenant(String tenantId, List<String> businessTypes, [List<String> tenantFeatures = const []]) {
+  void setTenant(
+    String tenantId,
+    List<String> businessTypes, [
+    List<String> tenantFeatures = const [],
+  ]) {
     clearTenant();
     _enableFeaturesForBusinessTypes(businessTypes);
     for (final featureId in tenantFeatures) {
@@ -82,16 +86,20 @@ class FeatureRegistry {
     }
   }
 
-  bool isFeatureEnabled(String featureId) => _tenantEnabledFeatures.contains(featureId);
+  bool isFeatureEnabled(String featureId) =>
+      _tenantEnabledFeatures.contains(featureId);
 
   bool canAccessFeature(String featureId, String userRole) {
     final feature = _features[featureId];
     if (feature == null || !feature.enabled) return false;
-    final roles = feature.permissionRules['roles'] ?? const ['admin', 'manager', 'cashier'];
+    final roles =
+        feature.permissionRules['roles'] ??
+        const ['admin', 'manager', 'cashier'];
     return roles.contains(userRole);
   }
 
-  List<Feature> getEnabledFeatures() => _features.values.where((feature) => feature.enabled).toList();
+  List<Feature> getEnabledFeatures() =>
+      _features.values.where((feature) => feature.enabled).toList();
 
   static final List<Feature> _coreFeatures = [
     Feature(
@@ -100,7 +108,9 @@ class FeatureRegistry {
       description: 'User login and session management',
       businessTypesSupported: ['all'],
       dependencies: [],
-      permissionRules: {'roles': ['admin', 'manager', 'cashier', 'waiter', 'kitchen', 'viewer']},
+      permissionRules: {
+        'roles': ['admin', 'manager', 'cashier', 'waiter', 'kitchen', 'viewer'],
+      },
       syncBehavior: SyncBehavior.localFirst,
     ),
     Feature(
@@ -109,7 +119,9 @@ class FeatureRegistry {
       description: 'Product catalog and stock tracking',
       businessTypesSupported: ['all'],
       dependencies: [],
-      permissionRules: {'roles': ['admin', 'manager']},
+      permissionRules: {
+        'roles': ['admin', 'manager'],
+      },
       syncBehavior: SyncBehavior.hybrid,
     ),
     Feature(
@@ -118,7 +130,9 @@ class FeatureRegistry {
       description: 'Product selection, cart, payments, discounts, and tax',
       businessTypesSupported: ['all'],
       dependencies: ['INVENTORY_MANAGEMENT'],
-      permissionRules: {'roles': ['admin', 'manager', 'cashier']},
+      permissionRules: {
+        'roles': ['admin', 'manager', 'cashier'],
+      },
       syncBehavior: SyncBehavior.hybrid,
     ),
     Feature(
@@ -127,7 +141,9 @@ class FeatureRegistry {
       description: 'Customer profiles and store credit',
       businessTypesSupported: ['all'],
       dependencies: [],
-      permissionRules: {'roles': ['admin', 'manager', 'cashier']},
+      permissionRules: {
+        'roles': ['admin', 'manager', 'cashier'],
+      },
       syncBehavior: SyncBehavior.hybrid,
     ),
   ];
@@ -136,27 +152,50 @@ class FeatureRegistry {
     BusinessTemplate(
       id: 'restaurant',
       name: 'Restaurant & Cafe',
-      featureIds: ['SECURE_AUTHENTICATION', 'INVENTORY_MANAGEMENT', 'POS_REGISTER', 'CUSTOMER_MANAGEMENT'],
+      featureIds: [
+        'SECURE_AUTHENTICATION',
+        'INVENTORY_MANAGEMENT',
+        'POS_REGISTER',
+        'CUSTOMER_MANAGEMENT',
+      ],
     ),
     BusinessTemplate(
       id: 'retail',
       name: 'Retail & Fashion',
-      featureIds: ['SECURE_AUTHENTICATION', 'INVENTORY_MANAGEMENT', 'POS_REGISTER', 'CUSTOMER_MANAGEMENT'],
+      featureIds: [
+        'SECURE_AUTHENTICATION',
+        'INVENTORY_MANAGEMENT',
+        'POS_REGISTER',
+        'CUSTOMER_MANAGEMENT',
+      ],
     ),
     BusinessTemplate(
       id: 'grocery',
       name: 'Grocery & Supermarket',
-      featureIds: ['SECURE_AUTHENTICATION', 'INVENTORY_MANAGEMENT', 'POS_REGISTER'],
+      featureIds: [
+        'SECURE_AUTHENTICATION',
+        'INVENTORY_MANAGEMENT',
+        'POS_REGISTER',
+      ],
     ),
     BusinessTemplate(
       id: 'pharmacy',
       name: 'Health & Beauty / Pharmacy',
-      featureIds: ['SECURE_AUTHENTICATION', 'INVENTORY_MANAGEMENT', 'POS_REGISTER'],
+      featureIds: [
+        'SECURE_AUTHENTICATION',
+        'INVENTORY_MANAGEMENT',
+        'POS_REGISTER',
+      ],
     ),
     BusinessTemplate(
       id: 'general',
       name: 'General / Other',
-      featureIds: ['SECURE_AUTHENTICATION', 'INVENTORY_MANAGEMENT', 'POS_REGISTER', 'CUSTOMER_MANAGEMENT'],
+      featureIds: [
+        'SECURE_AUTHENTICATION',
+        'INVENTORY_MANAGEMENT',
+        'POS_REGISTER',
+        'CUSTOMER_MANAGEMENT',
+      ],
     ),
   ];
 

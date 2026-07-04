@@ -12,10 +12,8 @@ class NavigationItem {
   });
 }
 
-typedef BusinessPackInfo = ({
-  String id,
-  List<NavigationItem> Function(String userRole) buildNavItems,
-});
+typedef BusinessPackInfo =
+    ({String id, List<NavigationItem> Function(String userRole) buildNavItems});
 
 class NavigationBuilder {
   static List<NavigationItem> buildNavigation({
@@ -30,10 +28,7 @@ class NavigationBuilder {
         break;
       }
     }
-    pack ??= (
-      id: '',
-      buildNavItems: (String _) => const <NavigationItem>[],
-    );
+    pack ??= (id: '', buildNavItems: (String _) => const <NavigationItem>[]);
 
     return pack.buildNavItems(userRole);
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:posto_onboarding_template/src/core/platform_detector.dart';
 
 class StepIndicator extends StatelessWidget {
   final int currentStep;
@@ -15,23 +16,34 @@ class StepIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDesktop = PlatformDetector.isDesktop;
+
+    final circleSize = isDesktop ? 36.0 : 28.0;
+    final iconSize = isDesktop ? 18.0 : 16.0;
+    final numberFontSize = isDesktop ? 14.0 : 12.0;
+    final labelFontSize = isDesktop ? 13.0 : 11.0;
+    final verticalSpacing = isDesktop ? 8.0 : 4.0;
+    final horizontalPadding = isDesktop ? 32.0 : 24.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: isDesktop ? 24 : 16,
+      ),
       child: Row(
         children: List.generate(totalSteps * 2 - 1, (index) {
           if (index.isOdd) {
-            // Connector line
             final stepIndex = index ~/ 2;
             final isCompleted = currentStep > stepIndex;
             return Expanded(
-              child: Container(
-                height: 2,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                height: isDesktop ? 3 : 2,
                 color: isCompleted ? theme.primaryColor : Colors.grey.shade300,
               ),
             );
           }
-          // Step circle + label
           final stepIndex = index ~/ 2;
           final isActive = currentStep == stepIndex;
           final isCompleted = currentStep > stepIndex;
@@ -39,9 +51,11 @@ class StepIndicator extends StatelessWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 28,
-                height: 28,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                width: circleSize,
+                height: circleSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color:
@@ -55,17 +69,21 @@ class StepIndicator extends StatelessWidget {
                         isCompleted || isActive
                             ? theme.primaryColor
                             : Colors.grey.shade300,
-                    width: 2,
+                    width: isDesktop ? 3 : 2,
                   ),
                 ),
                 child: Center(
                   child:
                       isCompleted
-                          ? Icon(Icons.check, size: 16, color: Colors.white)
+                          ? Icon(
+                            Icons.check,
+                            size: iconSize,
+                            color: Colors.white,
+                          )
                           : Text(
                             '${stepIndex + 1}',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: numberFontSize,
                               fontWeight: FontWeight.bold,
                               color:
                                   isActive
@@ -75,14 +93,15 @@ class StepIndicator extends StatelessWidget {
                           ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                labels[stepIndex],
+              SizedBox(height: verticalSpacing),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: labelFontSize,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
                   color: isActive ? theme.primaryColor : Colors.grey.shade500,
                 ),
+                child: Text(labels[stepIndex]),
               ),
             ],
           );

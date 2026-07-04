@@ -47,7 +47,9 @@ class SyncService {
   }
 
   void _monitorConnectivity() {
-    _connectivitySubscription = _connectivity.onConnectivityChanged.listen((results) {
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen((
+      results,
+    ) {
       if (!results.contains(ConnectivityResult.none)) {
         _scheduleSync();
       }
@@ -66,16 +68,19 @@ class SyncService {
     required SyncOperation operation,
     required Map<String, dynamic> data,
   }) async {
-    final id = '${targetTable}_${DateTime.now().millisecondsSinceEpoch}_${data.hashCode}';
+    final id =
+        '${targetTable}_${DateTime.now().millisecondsSinceEpoch}_${data.hashCode}';
     final prefs = await SharedPreferences.getInstance();
     final items = prefs.getStringList('sync_queue') ?? [];
-    items.add(jsonEncode({
-      'id': id,
-      'target_table': targetTable,
-      'operation': operation.value,
-      'data': jsonEncode(data),
-      'created_at': DateTime.now().toIso8601String(),
-    }));
+    items.add(
+      jsonEncode({
+        'id': id,
+        'target_table': targetTable,
+        'operation': operation.value,
+        'data': jsonEncode(data),
+        'created_at': DateTime.now().toIso8601String(),
+      }),
+    );
     await prefs.setStringList('sync_queue', items);
     _scheduleSync();
   }
@@ -105,7 +110,11 @@ class SyncService {
       for (final item in pendingItems) {
         try {
           final data = Map<String, dynamic>.from(jsonDecode(item['data']));
-          await _performSync(item['target_table'], SyncOperationExtension.fromValue(item['operation']), data);
+          await _performSync(
+            item['target_table'],
+            SyncOperationExtension.fromValue(item['operation']),
+            data,
+          );
           await _removeItem(item['id']);
         } catch (e) {
           // Could implement retry logic here

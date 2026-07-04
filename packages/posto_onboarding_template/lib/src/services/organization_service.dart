@@ -21,20 +21,26 @@ class Organization {
 
   factory Organization.fromMap(Map<String, dynamic> map) {
     final businessTypeStr = map['business_type'] as String? ?? 'general';
-    final types = businessTypeStr.isEmpty
-        ? ['general']
-        : businessTypeStr.split(',').map((value) => value.trim()).toList();
+    final types =
+        businessTypeStr.isEmpty
+            ? ['general']
+            : businessTypeStr.split(',').map((value) => value.trim()).toList();
 
     final featuresDynamic = map['tenant_features'];
     final features = switch (featuresDynamic) {
-      final List<dynamic> list => list.map((value) => value.toString()).toList(),
-      final String value when value.isNotEmpty => value.split(',').map((value) => value.trim()).toList(),
+      final List<dynamic> list =>
+        list.map((value) => value.toString()).toList(),
+      final String value when value.isNotEmpty =>
+        value.split(',').map((value) => value.trim()).toList(),
       _ => <String>[],
     };
 
     return Organization(
       id: map['id'] as String? ?? map['organization_id'] as String? ?? '',
-      name: map['name'] as String? ?? map['organization_name'] as String? ?? 'Unknown',
+      name:
+          map['name'] as String? ??
+          map['organization_name'] as String? ??
+          'Unknown',
       slug: map['slug'] as String? ?? '',
       role: map['role'] as String? ?? 'member',
       businessTypes: types,
@@ -75,11 +81,13 @@ class OrganizationService {
         name: orgData['name'] as String,
         slug: orgData['slug'] as String,
         role: orgMap['role'] as String? ?? 'member',
-        businessTypes: (orgData['business_type'] as String? ?? 'general')
-            .split(',')
-            .map((value) => value.trim())
-            .toList(),
-        tenantFeatures: (orgData['tenant_features'] as List<dynamic>?)
+        businessTypes:
+            (orgData['business_type'] as String? ?? 'general')
+                .split(',')
+                .map((value) => value.trim())
+                .toList(),
+        tenantFeatures:
+            (orgData['tenant_features'] as List<dynamic>?)
                 ?.map((value) => value.toString())
                 .toList() ??
             [],
