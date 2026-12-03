@@ -18,9 +18,12 @@ Future<void> main() async {
   }
 
   await Supabase.initialize(
-    url: 'https://lxwrwhsdauzryjtemfnq.supabase.co',
+    url: const String.fromEnvironment('SUPABASE_URL',
+            defaultValue: 'https://lxwrwhsdauzryjtemfnq.supabase.co'),
     publishableKey:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4d3J3aHNkYXV6cnlqdGVtZm5xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0NjI3MjksImV4cCI6MjA5NzAzODcyOX0.45wNbk7F7sHWiZWA-D7yIghrcOZXamt9TS8nG8QC_KA',
+        const String.fromEnvironment('SUPABASE_ANON_KEY',
+            defaultValue:
+                'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4d3J3aHNkYXV6cnlqdGVtZm5xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0NjI3MjksImV4cCI6MjA5NzAzODcyOX0.45wNbk7F7sHWiZWA-D7yIghrcOZXamt9TS8nG8QC_KA'),
     authOptions:
         const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
   );
