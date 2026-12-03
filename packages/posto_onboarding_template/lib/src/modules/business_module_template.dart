@@ -46,6 +46,14 @@ class DefaultBusinessModules {
     icon: Icons.medical_services,
   );
 
+  static const clinic = BusinessModuleTemplate(
+    id: 'clinic',
+    name: 'Clinic & Healthcare',
+    description: 'Appointments, patients, prescriptions',
+    icon: Icons.local_hospital,
+    featureIds: ['APPOINTMENT_MANAGEMENT', 'PATIENT_RECORDS', 'PRESCRIPTIONS'],
+  );
+
   static const general = BusinessModuleTemplate(
     id: 'general',
     name: 'General / Other',
@@ -54,6 +62,6 @@ class DefaultBusinessModules {
   );
 
   static List<BusinessModuleTemplate> all() {
-    return const [restaurant, retail, grocery, pharmacy, general];
+    return const [restaurant, retail, grocery, pharmacy, clinic, general];
   }
 }

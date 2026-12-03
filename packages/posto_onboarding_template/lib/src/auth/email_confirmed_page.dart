@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/localization/app_localization.dart';
 import '../core/responsive_metrics.dart';
+import '../assets/onboarding_illustrations.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/adaptive_app_bar.dart';
 import '../widgets/responsive_container.dart';
@@ -50,13 +51,11 @@ class EmailConfirmedPage extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Icon(
-                        Icons.verified_outlined,
-                        size: 80,
-                        color: Colors.green.shade600,
-                      ),
-                      const SizedBox(height: 24),
+                      children: [
+                        OnboardingIllustrations.getEmailConfirmedIllustration(
+                          size: 100,
+                        ),
+                        const SizedBox(height: 24),
                       Text(
                         l10n.get('email_confirmed_title'),
                         textAlign: TextAlign.center,

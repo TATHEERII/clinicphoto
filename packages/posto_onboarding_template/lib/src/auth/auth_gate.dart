@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/app_theme.dart';
 import '../core/platform_page_route.dart';
+import '../auth/offline_aware_org_loading_page.dart';
 import '../core/web_meta_tags.dart';
 import '../services/auth_service.dart';
 import '../services/locale_state.dart';
@@ -247,12 +248,13 @@ class _AuthGateState extends State<AuthGate> {
       if (orgs.isEmpty) {
         Navigator.pushReplacement(
           context,
-          createPlatformPageRoute(
-            builder: (_) => const ContinueOnboardingPage(),
-          ),
+          createPlatformPageRoute(builder: (_) => const ContinueOnboardingPage()),
         );
       } else {
-        Navigator.pushReplacementNamed(context, '/loading');
+        Navigator.pushReplacement(
+          context,
+          createOnboardingPageRoute(builder: (_) => const OfflineAwareOrgLoadingPage()),
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -275,7 +277,10 @@ class _AuthGateState extends State<AuthGate> {
           createPlatformPageRoute(builder: (_) => const LoginPage()),
         );
       } else {
-        Navigator.pushReplacementNamed(context, route);
+        Navigator.pushReplacement(
+          context,
+          createOnboardingPageRoute(builder: (_) => const OfflineAwareOrgLoadingPage()),
+        );
       }
     });
   }

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:posto_onboarding_template/src/core/onboarding_notifier.dart';
+import 'package:posto_onboarding_template/src/core/onboarding_state.dart';
+import 'package:posto_onboarding_template/src/core/onboarding_step.dart';
 import 'package:posto_onboarding_template/src/core/responsive_metrics.dart';
+import 'package:posto_onboarding_template/src/services/auth_service.dart';
 import 'package:posto_onboarding_template/src/services/secure_draft_storage.dart';
 import 'package:posto_onboarding_template/src/core/localization/app_localization.dart';
 import 'package:posto_onboarding_template/src/onboarding/business_type_page.dart';
@@ -10,6 +13,7 @@ import 'package:posto_onboarding_template/src/widgets/adaptive_app_bar.dart';
 import 'package:posto_onboarding_template/src/widgets/custom_button.dart';
 import 'package:posto_onboarding_template/src/widgets/responsive_container.dart';
 import 'package:posto_onboarding_template/src/core/platform_page_route.dart';
+import 'package:posto_onboarding_template/src/assets/onboarding_illustrations.dart';
 
 class ContinueOnboardingPage extends ConsumerWidget {
   const ContinueOnboardingPage({super.key});
@@ -53,16 +57,12 @@ class ContinueOnboardingPage extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Icon(
-                        hasDraft ? Icons.store : Icons.info_outline,
-                        size: 80,
-                        color:
-                            hasDraft
-                                ? theme.primaryColor
-                                : Colors.orange.shade600,
-                      ),
-                      const SizedBox(height: 24),
+                      children: [
+                        OnboardingIllustrations.getAuthIllustration(
+                          size: 100,
+                          color: hasDraft ? theme.primaryColor : Colors.orange,
+                        ),
+                        const SizedBox(height: 24),
                       Text(
                         hasDraft
                             ? l10n.get('continue_setup_title')
@@ -92,7 +92,7 @@ class ContinueOnboardingPage extends ConsumerWidget {
                           text: l10n.get('continue_setup'),
                           isLoading: false,
                           icon: Icons.arrow_forward,
-                          onPressed: () => _continueSetup(context, notifier),
+                          onPressed: () => _continueSetup(context, notifier, state),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -113,7 +113,21 @@ class ContinueOnboardingPage extends ConsumerWidget {
     );
   }
 
-  void _continueSetup(BuildContext context, OnboardingNotifier notifier) {
+  Future<void> _continueSetup(BuildContext context, OnboardingNotifier notifier, OnboardingState state) async {
+    final authService = AuthService();
+
+    if (authService.currentUser == null) {
+      // Resume the saved draft rather than starting over. The account page
+      // repopulates its fields from the notifier state.
+      await notifier.restoreDraft();
+      notifier.goToStep(OnboardingStep.accountDetails);
+      if (!context.mounted) return;
+      Navigator.pushReplacementNamed(context, '/signup');
+      return;
+    }
+
+    notifier.goToStep(OnboardingStep.businessType);
+    if (!context.mounted) return;
     Navigator.pushReplacement(
       context,
       createPlatformPageRoute(builder: (_) => const BusinessTypePage()),

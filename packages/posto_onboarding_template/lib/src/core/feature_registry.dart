@@ -146,6 +146,39 @@ class FeatureRegistry {
       },
       syncBehavior: SyncBehavior.hybrid,
     ),
+    Feature(
+      id: 'APPOINTMENT_MANAGEMENT',
+      name: 'Appointment Management',
+      description: 'Patient scheduling and appointment tracking',
+      businessTypesSupported: ['clinic'],
+      dependencies: [],
+      permissionRules: {
+        'roles': ['admin', 'manager', 'receptionist', 'doctor'],
+      },
+      syncBehavior: SyncBehavior.hybrid,
+    ),
+    Feature(
+      id: 'PATIENT_RECORDS',
+      name: 'Patient Records',
+      description: 'Patient profiles and medical history',
+      businessTypesSupported: ['clinic'],
+      dependencies: [],
+      permissionRules: {
+        'roles': ['admin', 'manager', 'doctor', 'nurse'],
+      },
+      syncBehavior: SyncBehavior.hybrid,
+    ),
+    Feature(
+      id: 'PRESCRIPTIONS',
+      name: 'Prescriptions',
+      description: 'Prescription creation and medication tracking',
+      businessTypesSupported: ['clinic'],
+      dependencies: ['PATIENT_RECORDS'],
+      permissionRules: {
+        'roles': ['admin', 'manager', 'doctor'],
+      },
+      syncBehavior: SyncBehavior.hybrid,
+    ),
   ];
 
   static final List<BusinessTemplate> _coreTemplates = [
@@ -185,6 +218,16 @@ class FeatureRegistry {
         'SECURE_AUTHENTICATION',
         'INVENTORY_MANAGEMENT',
         'POS_REGISTER',
+      ],
+    ),
+    BusinessTemplate(
+      id: 'clinic',
+      name: 'Clinic & Healthcare',
+      featureIds: [
+        'SECURE_AUTHENTICATION',
+        'APPOINTMENT_MANAGEMENT',
+        'PATIENT_RECORDS',
+        'PRESCRIPTIONS',
       ],
     ),
     BusinessTemplate(

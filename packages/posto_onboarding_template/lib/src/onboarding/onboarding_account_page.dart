@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:country_code_picker/country_code_picker.dart';
+import 'package:posto_onboarding_template/src/assets/onboarding_illustrations.dart';
 import 'package:posto_onboarding_template/src/core/onboarding_notifier.dart';
+import 'package:posto_onboarding_template/src/core/onboarding_step.dart';
 import 'package:posto_onboarding_template/src/core/platform_detector.dart';
 import 'package:posto_onboarding_template/src/core/platform_page_route.dart';
 import 'package:posto_onboarding_template/src/core/web_meta_tags.dart';
@@ -49,7 +51,7 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
   int _orgNameCheckSeq = 0;
   int _emailCheckSeq = 0;
   bool _isSubmitting = false;
-  bool _fieldsTouched = false;
+  bool _attemptedSubmit = false;
 
   @override
   void initState() {
@@ -62,12 +64,61 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
     _passwordController = TextEditingController(text: s.password);
     _confirmPasswordController = TextEditingController(text: '');
 
+    _confirmPasswordController.addListener(_onConfirmPasswordChanged);
+
     _orgNameController.addListener(_onOrgNameChanged);
     _fullNameController.addListener(_onFieldChanged);
     _phoneController.addListener(_onFieldChanged);
     _emailController.addListener(_onEmailChanged);
     _passwordController.addListener(_onFieldChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _populateControllersFromState();
+      // Re-run availability checks for any values restored from a draft so
+      // stale "available" defaults don't mask an already-taken name/email.
+      if (_orgNameController.text.trim().length >= 2) _onOrgNameChanged();
+      final restoredEmail = _emailController.text.trim();
+      if (restoredEmail.contains('@') && restoredEmail.length >= 5) {
+        _onEmailChanged();
+      }
+      ref.read(onboardingStateProvider.notifier).goToStep(
+        OnboardingStep.accountDetails,
+      );
+    });
   }
+
+  void _populateControllersFromState() {
+    if (!mounted) return;
+    final s = ref.read(onboardingStateProvider);
+    _setSafeText(_orgNameController, s.orgName);
+    _setSafeText(_fullNameController, s.fullName);
+    _setSafeText(_phoneController, s.phone);
+    _setSafeText(_emailController, s.email);
+    _setSafeText(_passwordController, s.password);
+  }
+
+  void _setSafeText(TextEditingController controller, String value) {
+    if (controller.text != value) {
+      controller.removeListener(_onOrgNameChanged);
+      controller.removeListener(_onFieldChanged);
+      controller.removeListener(_onEmailChanged);
+      controller.value = controller.value.copyWith(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+      controller.addListener(_isOrgNameController(controller)
+          ? _onOrgNameChanged
+          : _isEmailController(controller)
+              ? _onEmailChanged
+              : _onFieldChanged);
+    }
+  }
+
+  bool _isOrgNameController(TextEditingController c) =>
+      c == _orgNameController;
+  bool _isEmailController(TextEditingController c) =>
+      c == _emailController;
 
   void _onOrgNameChanged() {
     _syncToNotifier();
@@ -96,10 +147,13 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
     _saveDraft();
     _orgNameDebounce?.cancel();
     _emailDebounce?.cancel();
-    if (!_fieldsTouched) {
-      setState(() => _fieldsTouched = true);
+    if (_attemptedSubmit) {
+      _formKey.currentState?.validate();
     }
-    if (_fieldsTouched) {
+  }
+
+  void _onConfirmPasswordChanged() {
+    if (_attemptedSubmit) {
       _formKey.currentState?.validate();
     }
   }
@@ -134,9 +188,14 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
       }
     } catch (_) {
       if (currentSeq == _orgNameCheckSeq && mounted) {
-        ref
-            .read(onboardingStateProvider.notifier)
-            .updateField(isCheckingOrgName: false, orgNameCheckError: null);
+        final l10n = AppLocalizations.of(context);
+        ref.read(onboardingStateProvider.notifier).updateField(
+          // Don't block signup on a transient check failure; let the server
+          // decide. Surface the error so the user knows it wasn't verified.
+          isCheckingOrgName: false,
+          isOrgNameAvailable: true,
+          orgNameCheckError: l10n.get('availability_check_failed'),
+        );
       }
     }
   }
@@ -159,7 +218,6 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
         .read(onboardingStateProvider.notifier)
         .updateField(isCheckingEmail: true, emailCheckError: null);
     try {
-      AuthService().suppressAuthNavigation(const Duration(seconds: 3));
       final available = await AuthService().isEmailAvailable(email);
       if (currentSeq == _emailCheckSeq && mounted) {
         ref
@@ -172,9 +230,12 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
       }
     } catch (_) {
       if (currentSeq == _emailCheckSeq && mounted) {
-        ref
-            .read(onboardingStateProvider.notifier)
-            .updateField(isCheckingEmail: false, emailCheckError: null);
+        final l10n = AppLocalizations.of(context);
+        ref.read(onboardingStateProvider.notifier).updateField(
+          isCheckingEmail: false,
+          isEmailAvailable: true,
+          emailCheckError: l10n.get('availability_check_failed'),
+        );
       }
     }
   }
@@ -197,6 +258,7 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
       orgName: s.orgName,
       fullName: s.fullName,
       phone: s.phone,
+      phoneDialCode: s.phoneDialCode,
       email: s.email,
       language: s.language,
       businessType: s.businessType,
@@ -225,7 +287,9 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
     _passwordController
       ..removeListener(_onFieldChanged)
       ..dispose();
-    _confirmPasswordController.dispose();
+    _confirmPasswordController
+      ..removeListener(_onConfirmPasswordChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -250,13 +314,17 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
           child: ResponsiveContainer(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: SideBySideLayout(
-              left: const SizedBox.shrink(),
+              left: OnboardingIllustrations.getAuthIllustration(
+                size: 120,
+                color: theme.primaryColor,
+              ),
               right: OnboardingKeyboardActions(
                 onSubmit: () => _handleSignUp(context),
                 onBack: _goToLogin,
-                child: Form(
-                  key: _formKey,
-                  child: Column(
+                child: FocusTraversalGroup(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -271,17 +339,6 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      Icon(Icons.store, size: 64, color: theme.primaryColor),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.get('create_your_workspace'),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
                       Text(
                         l10n.get('setup_organization'),
                         textAlign: TextAlign.center,
@@ -336,6 +393,15 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
                           CountryCodePicker(
                             initialSelection: 'PK',
                             favorite: const ['+92', 'PK'],
+                            onChanged: (country) {
+                              final dialCode = country.dialCode;
+                              if (dialCode != null) {
+                                ref
+                                    .read(onboardingStateProvider.notifier)
+                                    .updateField(phoneDialCode: dialCode);
+                                _saveDraft();
+                              }
+                            },
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -481,12 +547,14 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
   Future<void> _handleSignUp(BuildContext context) async {
     if (_isSubmitting) return;
     HapticHelper.selectionClick();
+    setState(() => _attemptedSubmit = true);
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
@@ -533,10 +601,34 @@ class _OnboardingAccountPageState extends ConsumerState<OnboardingAccountPage> {
 
       final authService = AuthService();
       try {
-        await authService.signUpWithEmail(
-          email: ref.read(onboardingStateProvider).email,
-          password: ref.read(onboardingStateProvider).password,
+        final state = ref.read(onboardingStateProvider);
+        // Normalize the phone number: strip any country code that duplicates
+        // the selected dial code, and drop a leading national trunk '0'.
+        final dialDigits = state.phoneDialCode.replaceAll(
+          RegExp(r'[^0-9]'),
+          '',
         );
+        var digits = state.phone.replaceAll(RegExp(r'[^0-9]'), '');
+        if (dialDigits.isNotEmpty && digits.startsWith(dialDigits)) {
+          digits = digits.substring(dialDigits.length);
+        } else if (digits.startsWith('0')) {
+          digits = digits.substring(1);
+        }
+        final fullPhone = '$state.phoneDialCode$digits';
+        await authService.signUpWithEmail(
+          email: state.email,
+          password: state.password,
+          data: {
+            'full_name': state.fullName,
+            'phone': fullPhone,
+            'org_name': state.orgName,
+          },
+        );
+        await _draftStorage.clearDraft();
+        // Advance the wizard step only after the account was created.
+        ref
+            .read(onboardingStateProvider.notifier)
+            .goToStep(OnboardingStep.businessType);
       } on AuthApiException catch (e) {
         final code = e.code?.toLowerCase() ?? '';
         if (code.contains('already') ||

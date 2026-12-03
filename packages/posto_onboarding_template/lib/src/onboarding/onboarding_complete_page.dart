@@ -5,6 +5,9 @@ import 'package:posto_onboarding_template/src/core/platform_detector.dart';
 import 'package:posto_onboarding_template/src/core/app_theme.dart';
 import 'package:posto_onboarding_template/src/core/web_meta_tags.dart';
 import 'package:posto_onboarding_template/src/core/template_app.dart';
+import 'package:posto_onboarding_template/src/core/localization/app_localization.dart';
+import 'package:posto_onboarding_template/src/widgets/responsive_container.dart';
+
 
 class OnboardingCompletePage extends StatefulWidget {
   final OnboardingResult result;
@@ -21,16 +24,31 @@ class OnboardingCompletePage extends StatefulWidget {
 }
 
 class _OnboardingCompletePageState extends State<OnboardingCompletePage> {
+  Timer? _completeTimer;
+  bool _completed = false;
+
+  void _finish() {
+    if (_completed) return;
+    _completed = true;
+    widget.onComplete?.call(widget.result);
+    Navigator.pushReplacementNamed(context, '/dashboard');
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(seconds: 3), () {
+      _completeTimer = Timer(const Duration(seconds: 3), () {
         if (!mounted) return;
-        widget.onComplete?.call(widget.result);
-        Navigator.pushReplacementNamed(context, '/dashboard');
+        _finish();
       });
     });
+  }
+
+  @override
+  void dispose() {
+    _completeTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -38,19 +56,22 @@ class _OnboardingCompletePageState extends State<OnboardingCompletePage> {
     WebMetaTags.setTitle('Posto POS - Complete');
     final theme = Theme.of(context);
     final isWeb = PlatformDetector.isWeb;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const _SuccessAnimation(),
-              const SizedBox(height: 32),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: ResponsiveContainer(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const _SuccessAnimation(),
+                  const SizedBox(height: 32),
               Text(
-                'Welcome to Posto POS!',
+                '${l10n.get('welcome_org')} ${widget.result.orgName.isNotEmpty ? widget.result.orgName : 'Posto POS'}!',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -59,17 +80,14 @@ class _OnboardingCompletePageState extends State<OnboardingCompletePage> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Your workspace "${widget.result.businessType}" is ready.',
+                '${l10n.get('workspace_ready')} "${l10n.get(widget.result.businessType)}"',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16, color: Colors.black87),
               ),
               const SizedBox(height: 48),
               if (isWeb)
                 ElevatedButton(
-                  onPressed: () {
-                    widget.onComplete?.call(widget.result);
-                    Navigator.pushReplacementNamed(context, '/dashboard');
-                  },
+                  onPressed: _finish,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.primaryColor,
                     foregroundColor: Colors.white,
@@ -78,9 +96,11 @@ class _OnboardingCompletePageState extends State<OnboardingCompletePage> {
                       vertical: 16,
                     ),
                   ),
-                  child: const Text('Go to Dashboard'),
+                  child: Text(l10n.get('dashboard')),
                 ),
             ],
+              ),
+            ),
           ),
         ),
       ),

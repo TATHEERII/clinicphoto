@@ -8,6 +8,7 @@ import 'package:posto_onboarding_template/src/services/secure_draft_storage.dart
 import 'package:posto_onboarding_template/src/core/platform_detector.dart';
 import 'package:posto_onboarding_template/src/core/onboarding_result.dart';
 import 'package:posto_onboarding_template/src/core/web_meta_tags.dart';
+import 'package:posto_onboarding_template/src/services/locale_state.dart';
 import 'package:posto_onboarding_template/src/widgets/adaptive_app_bar.dart';
 import 'package:posto_onboarding_template/src/widgets/custom_button.dart';
 import 'package:posto_onboarding_template/src/widgets/keyboard_actions.dart';
@@ -37,34 +38,24 @@ class _OperatorSelectionPageState extends ConsumerState<OperatorSelectionPage> {
 
       notifier.updateField(isSoloOperator: _isSolo);
 
+      final language = LocaleState().locale.languageCode;
+
       await AuthService().createOrganizationFromState(
         name: state.orgName,
         businessType: state.businessType,
-        language: state.language,
+        language: language,
       );
 
       SecureDraftStorage().clearDraft();
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${l10n.get('welcome_org')} ${state.orgName}! ${l10n.get('workspace_ready')}',
-          ),
-          backgroundColor: Colors.green,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-
-      SecureDraftStorage().clearDraft();
-
-      if (!mounted) return;
+      final orgName = state.orgName;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${l10n.get('welcome_org')} ${state.orgName}! ${l10n.get('workspace_ready')}',
+            '${l10n.get('welcome_org')} $orgName! ${l10n.get('workspace_ready')}',
           ),
           backgroundColor: Colors.green,
           behavior: SnackBarBehavior.floating,
@@ -72,12 +63,17 @@ class _OperatorSelectionPageState extends ConsumerState<OperatorSelectionPage> {
       );
 
       final result = OnboardingResult(
+        orgName: orgName,
         businessType: state.businessType,
         isMultiOperator: !_isSolo,
-        language: state.language,
+        language: language,
         selectedFeatures: const [],
         platform: PlatformDetector.current,
       );
+
+      // Clear sensitive in-memory state (incl. password) now that the
+      // workspace is created.
+      notifier.reset();
 
       Future.delayed(const Duration(milliseconds: 500), () {
         if (!mounted) return;
@@ -92,8 +88,6 @@ class _OperatorSelectionPageState extends ConsumerState<OperatorSelectionPage> {
       setState(() => _isLoading = false);
       final l10n = AppLocalizations.of(context);
 
-      AuthService().forceSignOut();
-
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -102,10 +96,6 @@ class _OperatorSelectionPageState extends ConsumerState<OperatorSelectionPage> {
           behavior: SnackBarBehavior.floating,
         ),
       );
-      await Future.delayed(const Duration(milliseconds: 1500));
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/login');
-      }
     }
   }
 

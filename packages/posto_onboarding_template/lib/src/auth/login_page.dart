@@ -7,6 +7,7 @@ import '../core/localization/app_localization.dart';
 import '../core/responsive_metrics.dart';
 import '../core/platform_page_route.dart';
 import '../core/web_meta_tags.dart';
+import '../assets/onboarding_illustrations.dart';
 import '../services/auth_service.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -15,6 +16,7 @@ import '../widgets/adaptive_app_bar.dart';
 import '../widgets/responsive_container.dart';
 import '../widgets/platform_support_contact.dart';
 import 'verification_prompt_page.dart';
+import '../auth/offline_aware_org_loading_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -55,11 +57,12 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _navigateToLoading() async {
     if (_isNavigating || !mounted) return;
-
     _isNavigating = true;
     if (!mounted) return;
-
-    Navigator.pushReplacementNamed(context, '/loading');
+    Navigator.pushReplacement(
+      context,
+      createOnboardingPageRoute(builder: (_) => const OfflineAwareOrgLoadingPage()),
+    );
   }
 
   @override
@@ -93,7 +96,12 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
       _isNavigating = true;
-      Navigator.pushReplacementNamed(context, '/loading');
+      Navigator.pushReplacement(
+        context,
+        createOnboardingPageRoute(
+          builder: (_) => const OfflineAwareOrgLoadingPage(),
+        ),
+      );
       return;
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -231,9 +239,8 @@ class _LoginPageState extends State<LoginPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Icon(
-                              Icons.store,
-                              size: 80,
+                            OnboardingIllustrations.getAuthIllustration(
+                              size: 100,
                               color: theme.primaryColor,
                             ),
                             const SizedBox(height: 16),

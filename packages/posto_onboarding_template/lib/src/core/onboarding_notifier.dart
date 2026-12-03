@@ -21,6 +21,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
           orgName: raw['orgName'] as String? ?? '',
           fullName: raw['fullName'] as String? ?? '',
           phone: raw['phone'] as String? ?? '',
+          phoneDialCode: raw['phoneDialCode'] as String? ?? '+92',
           email: raw['email'] as String? ?? '',
           language: raw['language'] as String? ?? '',
           businessType: raw['businessType'] as String? ?? '',
@@ -28,7 +29,33 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
           termsAccepted: raw['termsAccepted'] as bool? ?? false,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      state = OnboardingState(draftRestoreFailed: true);
+    }
+  }
+
+  /// Re-reads the saved draft from storage and applies it to the current
+  /// state. Used by "Continue Setup" so an in-progress signup can be resumed
+  /// instead of starting over.
+  Future<void> restoreDraft() async {
+    try {
+      final raw = await _draftStorage.getDraft();
+      if (raw != null) {
+        state = OnboardingState(
+          orgName: raw['orgName'] as String? ?? '',
+          fullName: raw['fullName'] as String? ?? '',
+          phone: raw['phone'] as String? ?? '',
+          phoneDialCode: raw['phoneDialCode'] as String? ?? '+92',
+          email: raw['email'] as String? ?? '',
+          language: raw['language'] as String? ?? '',
+          businessType: raw['businessType'] as String? ?? '',
+          isSoloOperator: raw['isSoloOperator'] as bool? ?? false,
+          termsAccepted: raw['termsAccepted'] as bool? ?? false,
+        );
+      }
+    } catch (_) {
+      // Ignore restore failures; keep the current state.
+    }
   }
 
   void update(OnboardingState state) {
@@ -39,6 +66,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     String? orgName,
     String? fullName,
     String? phone,
+    String? phoneDialCode,
     String? email,
     String? password,
     String? language,
@@ -56,6 +84,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
       orgName: orgName,
       fullName: fullName,
       phone: phone,
+      phoneDialCode: phoneDialCode,
       email: email,
       password: password,
       language: language,
@@ -105,13 +134,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   }
 
   void reset() {
-    state = state.copyWith(
-      password: '',
-      isOrgNameAvailable: true,
-      isEmailAvailable: true,
-      isCheckingOrgName: false,
-      isCheckingEmail: false,
-    );
+    state = const OnboardingState();
   }
 }
 

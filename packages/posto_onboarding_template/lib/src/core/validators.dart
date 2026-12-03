@@ -31,8 +31,11 @@ class AppValidators {
 
   static String formatPhone(String input) {
     var digits = input.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.startsWith('92')) {
-      digits = '0$digits';
+    if (digits.startsWith('0')) {
+      digits = '92${digits.substring(1)}';
+    }
+    if (!digits.startsWith('92')) {
+      digits = '92$digits';
     }
     return '+$digits';
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/localization/app_localization.dart';
 import '../core/app_theme.dart';
 import '../core/navigation_builder.dart';
+import '../assets/onboarding_illustrations.dart';
 import '../widgets/side_by_side_layout.dart';
 import '../modules/module_registry.dart';
 import '../services/auth_service.dart';
@@ -252,10 +253,9 @@ class _EmptyDashboardPageState extends State<EmptyDashboardPage> {
     return SingleChildScrollView(
       child: Center(
         child: SideBySideLayout(
-          left: Icon(
-            Icons.add_business_outlined,
-            size: 120,
-            color: AppColors.primary.withValues(alpha: 0.1),
+          left: OnboardingIllustrations.getAuthIllustration(
+            size: 140,
+            color: AppColors.primary.withValues(alpha: 0.15),
           ),
           right: content,
           splitRatio: 0.4,

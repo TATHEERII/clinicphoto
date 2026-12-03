@@ -9,6 +9,7 @@ import '../services/organization_service.dart';
 import '../widgets/adaptive_app_bar.dart';
 import '../widgets/platform_adaptive_grid.dart';
 import '../widgets/responsive_container.dart';
+import '../assets/onboarding_illustrations.dart';
 
 class OrgSelectPage extends StatefulWidget {
   const OrgSelectPage({super.key});
@@ -140,9 +141,8 @@ class _OrgSelectPageState extends State<OrgSelectPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 20),
-                          Icon(
-                            Icons.store,
-                            size: 64,
+                          OnboardingIllustrations.getAuthIllustration(
+                            size: 80,
                             color: theme.primaryColor,
                           ),
                           const SizedBox(height: 16),
@@ -246,9 +246,8 @@ class _OrgSelectPageState extends State<OrgSelectPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 20),
-                          Icon(
-                            Icons.store,
-                            size: 64,
+                          OnboardingIllustrations.getAuthIllustration(
+                            size: 80,
                             color: theme.primaryColor,
                           ),
                           const SizedBox(height: 16),

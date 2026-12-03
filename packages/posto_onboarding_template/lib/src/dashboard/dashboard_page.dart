@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/organization_service.dart';
 import '../services/connectivity_service.dart';
 import '../data/sync/sync_service.dart';
+import '../widgets/prescription_camera_button.dart';
 
 /// A dashboard page with built-in online/offline awareness.
 ///
@@ -382,6 +383,7 @@ class _DashboardPageState extends State<DashboardPage> {
     AppLocalizations l10n,
     bool isOnline,
   ) {
+    final isClinic = _businessTypes.contains('clinic');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -437,6 +439,28 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ],
         ),
+        if (isClinic) ...[
+          const SizedBox(height: 12),
+          PrescriptionCameraButton(),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.folder_shared, size: 20),
+              label: const Text('Saved Prescriptions'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.primaryColor,
+                side: BorderSide(color: theme.primaryColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: () =>
+                  Navigator.of(context).pushNamed('/clinic/patient-history'),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -501,6 +525,8 @@ class _DashboardPageState extends State<DashboardPage> {
             ? 'Grocery & Supermarket'
             : businessType == 'pharmacy'
             ? 'Health & Beauty / Pharmacy'
+            : businessType == 'clinic'
+            ? 'Clinic & Healthcare'
             : 'General / Other';
 
     final typeIcon =
@@ -512,6 +538,8 @@ class _DashboardPageState extends State<DashboardPage> {
             ? Icons.local_grocery_store
             : businessType == 'pharmacy'
             ? Icons.medical_services
+            : businessType == 'clinic'
+            ? Icons.local_hospital
             : Icons.store;
 
     return Card(

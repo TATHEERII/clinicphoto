@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import '../core/localization/app_localization.dart';
 import '../core/platform_page_route.dart';
+import '../core/onboarding_notifier.dart';
 import '../modules/business_module_template.dart';
 import '../services/locale_state.dart';
 import 'business_type_page.dart';
@@ -81,6 +82,7 @@ class LanguageSelectionPage extends StatelessWidget {
 
   void _selectLanguage(BuildContext context, String languageCode) {
     LocaleState().setLocale(Locale(languageCode));
+    OnboardingNotifier.instance.updateField(language: languageCode);
     Navigator.pushReplacement(
       context,
       createPlatformPageRoute(builder: (_) => const BusinessTypePage()),

@@ -26,7 +26,7 @@ class LocaleState extends ChangeNotifier {
   }
 
   Future<void> setLocale(Locale locale) async {
-    if (_locale == locale) return;
+    if (_locale.languageCode == locale.languageCode) return;
     _locale = locale;
     _loaded = true;
     final prefs = await SharedPreferences.getInstance();

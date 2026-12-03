@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:posto_onboarding_template/src/core/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:posto_onboarding_template/src/core/onboarding_notifier.dart';
+import 'package:posto_onboarding_template/src/core/onboarding_step.dart';
 import 'package:posto_onboarding_template/src/core/localization/app_localization.dart';
 import 'package:posto_onboarding_template/src/core/responsive_metrics.dart';
 import 'package:posto_onboarding_template/src/core/platform_page_route.dart';
@@ -376,10 +377,20 @@ class _BusinessTypePageState extends ConsumerState<BusinessTypePage> {
   }
 
   void _handleContinue(BuildContext context, OnboardingNotifier notifier) {
-    if (_selectedType == null) return;
+    if (_selectedType == null) {
+      if (!context.mounted) return;
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.get('select_module')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     notifier.updateField(businessType: _selectedType!);
-    notifier.nextStep();
+    notifier.goToStep(OnboardingStep.operatorSetup);
 
     Navigator.pushReplacement(
       context,

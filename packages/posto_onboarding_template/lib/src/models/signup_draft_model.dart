@@ -2,6 +2,7 @@ class SignupDraft {
   final String orgName;
   final String fullName;
   final String phone;
+  final String phoneDialCode;
   final String email;
   final String language;
   final String businessType;
@@ -12,6 +13,7 @@ class SignupDraft {
     this.orgName = '',
     this.fullName = '',
     this.phone = '',
+    this.phoneDialCode = '+92',
     this.email = '',
     this.language = '',
     this.businessType = '',
@@ -24,6 +26,7 @@ class SignupDraft {
       orgName: map['orgName'] as String? ?? '',
       fullName: map['fullName'] as String? ?? '',
       phone: map['phone'] as String? ?? '',
+      phoneDialCode: map['phoneDialCode'] as String? ?? '+92',
       email: map['email'] as String? ?? '',
       language: map['language'] as String? ?? '',
       businessType: map['businessType'] as String? ?? '',
@@ -37,6 +40,7 @@ class SignupDraft {
       'orgName': orgName,
       'fullName': fullName,
       'phone': phone,
+      'phoneDialCode': phoneDialCode,
       'email': email,
       'language': language,
       'businessType': businessType,
@@ -49,6 +53,7 @@ class SignupDraft {
     String? orgName,
     String? fullName,
     String? phone,
+    String? phoneDialCode,
     String? email,
     String? language,
     String? businessType,
@@ -59,6 +64,7 @@ class SignupDraft {
       orgName: orgName ?? this.orgName,
       fullName: fullName ?? this.fullName,
       phone: phone ?? this.phone,
+      phoneDialCode: phoneDialCode ?? this.phoneDialCode,
       email: email ?? this.email,
       language: language ?? this.language,
       businessType: businessType ?? this.businessType,

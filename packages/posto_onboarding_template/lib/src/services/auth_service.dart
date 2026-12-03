@@ -50,21 +50,32 @@ class AuthService {
   }) async {
     clearCurrentOrganization();
     _featureRegistry.clearTenant();
-    return _supabase.auth.signInWithPassword(email: email, password: password);
+    final response = await _supabase.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
+    // A successful sign-in means any prior force-sign-out (used to break a
+    // stale-session redirect loop) must no longer apply.
+    _forceSignedOut = false;
+    return response;
   }
 
   Future<AuthResponse> signUpWithEmail({
     required String email,
     required String password,
+    Map<String, dynamic>? data,
   }) async {
     if (email.isEmpty || password.isEmpty) {
       throw Exception('Email and password are required');
     }
-    return _supabase.auth.signUp(
+    final response = await _supabase.auth.signUp(
       email: email,
       password: password,
+      data: data,
       emailRedirectTo: buildRedirectUrl(path: '/email-confirmed'),
     );
+    _forceSignedOut = false;
+    return response;
   }
 
   /// Returns the appropriate redirect URL for the current app origin.
@@ -75,7 +86,7 @@ class AuthService {
 
     if (isWebOrigin) {
       final origin = baseUri.origin;
-      return origin;
+      return '$origin$normalizedPath';
     }
 
     return 'https://lxwrwhsdauzryjtemfnq.supabase.co$normalizedPath';
@@ -158,15 +169,11 @@ class AuthService {
   }
 
   Future<bool> isOrgNameAvailable(String name) async {
-    try {
-      final exists = await _supabase.rpc(
-        'check_org_name_exists',
-        params: {'p_name': name},
-      );
-      return !(exists as bool);
-    } catch (_) {
-      return false;
-    }
+    final exists = await _supabase.rpc(
+      'check_org_name_exists',
+      params: {'p_name': name},
+    );
+    return !(exists as bool);
   }
 
   bool _suppressAuthNavigation = false;
@@ -188,6 +195,7 @@ class AuthService {
   }
 
   Future<bool> isEmailAvailable(String email) async {
+    suppressAuthNavigation(const Duration(seconds: 15));
     try {
       final exists = await _supabase.rpc(
         'check_email_exists',
@@ -202,18 +210,15 @@ class AuthService {
   /// Check email availability WITHOUT creating a session by using
   /// a lightweight auth sign-in attempt with a dummy password.
   Future<bool> isEmailAvailableNoSideEffect(String email) async {
+    suppressAuthNavigation(const Duration(seconds: 15));
     try {
       await _supabase.auth.signInWithPassword(
         email: email,
         password: '___check_impossible___',
       );
-      return true;
+      return false;
     } on AuthApiException catch (e) {
       final code = e.code?.toLowerCase() ?? '';
-      if (code.contains('invalid_credentials') ||
-          code.contains('wrong_password')) {
-        return true;
-      }
       if (code.contains('already') ||
           code.contains('exists') ||
           code.contains('duplicate') ||

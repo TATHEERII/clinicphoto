@@ -4,6 +4,7 @@ class OnboardingState {
   final String orgName;
   final String fullName;
   final String phone;
+  final String phoneDialCode;
   final String email;
   final String password;
   final String language;
@@ -17,13 +18,13 @@ class OnboardingState {
   final bool isCheckingEmail;
   final String? orgNameCheckError;
   final String? emailCheckError;
-  final int orgNameCheckSeq;
-  final int emailCheckSeq;
+  final bool draftRestoreFailed;
 
-  const OnboardingState({
+  const   OnboardingState({
     this.orgName = '',
     this.fullName = '',
     this.phone = '',
+    this.phoneDialCode = '+92',
     this.email = '',
     this.password = '',
     this.language = '',
@@ -37,14 +38,14 @@ class OnboardingState {
     this.isCheckingEmail = false,
     this.orgNameCheckError,
     this.emailCheckError,
-    this.orgNameCheckSeq = 0,
-    this.emailCheckSeq = 0,
+    this.draftRestoreFailed = false,
   });
 
   OnboardingState copyWith({
     String? orgName,
     String? fullName,
     String? phone,
+    String? phoneDialCode,
     String? email,
     String? password,
     String? language,
@@ -58,13 +59,13 @@ class OnboardingState {
     bool? isCheckingEmail,
     String? orgNameCheckError,
     String? emailCheckError,
-    int? orgNameCheckSeq,
-    int? emailCheckSeq,
+    bool? draftRestoreFailed,
   }) {
     return OnboardingState(
       orgName: orgName ?? this.orgName,
       fullName: fullName ?? this.fullName,
       phone: phone ?? this.phone,
+      phoneDialCode: phoneDialCode ?? this.phoneDialCode,
       email: email ?? this.email,
       password: password ?? this.password,
       language: language ?? this.language,
@@ -78,8 +79,7 @@ class OnboardingState {
       isCheckingEmail: isCheckingEmail ?? this.isCheckingEmail,
       orgNameCheckError: orgNameCheckError ?? this.orgNameCheckError,
       emailCheckError: emailCheckError ?? this.emailCheckError,
-      orgNameCheckSeq: orgNameCheckSeq ?? this.orgNameCheckSeq,
-      emailCheckSeq: emailCheckSeq ?? this.emailCheckSeq,
+      draftRestoreFailed: draftRestoreFailed ?? this.draftRestoreFailed,
     );
   }
 
@@ -87,11 +87,12 @@ class OnboardingState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is OnboardingState &&
-          orgName == other.orgName &&
-          fullName == other.fullName &&
-          phone == other.phone &&
+           orgName == other.orgName &&
+           password == other.password &&
+           fullName == other.fullName &&
+           phone == other.phone &&
+          phoneDialCode == other.phoneDialCode &&
           email == other.email &&
-          password == other.password &&
           language == other.language &&
           businessType == other.businessType &&
           isSoloOperator == other.isSoloOperator &&
@@ -103,16 +104,16 @@ class OnboardingState {
           isCheckingEmail == other.isCheckingEmail &&
           orgNameCheckError == other.orgNameCheckError &&
           emailCheckError == other.emailCheckError &&
-          orgNameCheckSeq == other.orgNameCheckSeq &&
-          emailCheckSeq == other.emailCheckSeq;
+          draftRestoreFailed == other.draftRestoreFailed;
 
   @override
   int get hashCode =>
-      orgName.hashCode ^
-      fullName.hashCode ^
-      phone.hashCode ^
+       orgName.hashCode ^
+       password.hashCode ^
+       fullName.hashCode ^
+       phone.hashCode ^
+      phoneDialCode.hashCode ^
       email.hashCode ^
-      password.hashCode ^
       language.hashCode ^
       businessType.hashCode ^
       isSoloOperator.hashCode ^
@@ -124,6 +125,5 @@ class OnboardingState {
       isCheckingEmail.hashCode ^
       orgNameCheckError.hashCode ^
       emailCheckError.hashCode ^
-      orgNameCheckSeq.hashCode ^
-      emailCheckSeq.hashCode;
+      draftRestoreFailed.hashCode;
 }

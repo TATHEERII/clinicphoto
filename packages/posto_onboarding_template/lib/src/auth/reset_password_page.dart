@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/localization/app_localization.dart';
 import '../core/responsive_metrics.dart';
+import '../assets/onboarding_illustrations.dart';
 import '../services/auth_service.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -141,9 +142,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Icon(
-                              Icons.store,
-                              size: 80,
+                            OnboardingIllustrations.getAuthIllustration(
+                              size: 100,
                               color: theme.primaryColor,
                             ),
                             const SizedBox(height: 16),
