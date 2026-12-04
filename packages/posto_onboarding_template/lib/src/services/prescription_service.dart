@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/prescription_visit.dart';
+import '../data/sync/sync_service.dart';
+import 'connectivity_service.dart';
 
 class PrescriptionService {
   static final PrescriptionService _instance = PrescriptionService._internal();
@@ -19,6 +21,8 @@ class PrescriptionService {
 
   List<PatientVisit> _visits = [];
   bool _loaded = false;
+  bool _backgroundSyncEnabled = false;
+  Timer? _retryTimer;
   final Completer<void> _loadCompleter = Completer<void>();
 
   SupabaseClient get _supabase => Supabase.instance.client;
@@ -54,6 +58,57 @@ class PrescriptionService {
     final prefs = await SharedPreferences.getInstance();
     final raw = _visits.map((v) => jsonEncode(v.toJson())).toList();
     await prefs.setStringList(_visitsKey, raw);
+  }
+
+  /// Starts background synchronization. Safe to call multiple times.
+  ///
+  /// - Retries any locally-created/edited visits that have not yet reached
+  ///   Supabase as soon as connectivity returns.
+  /// - Also runs a periodic retry as a safety net in case a connectivity
+  ///   event is missed (the browser can report "online" while still offline).
+  void enableBackgroundSync() {
+    if (_backgroundSyncEnabled) return;
+    _backgroundSyncEnabled = true;
+
+    // React to connectivity changes immediately.
+    ConnectivityService().addListener(_onConnectivityChanged);
+
+    // Periodic safety-net retry every 20 seconds.
+    _retryTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      retryPendingVisits();
+    });
+
+    // Kick off an initial retry shortly after launch.
+    Future.delayed(const Duration(seconds: 3), retryPendingVisits);
+  }
+
+  void _onConnectivityChanged() {
+    if (ConnectivityService().isOnline) {
+      retryPendingVisits();
+    }
+  }
+
+  /// Stops the background sync engine (timers + connectivity listener).
+  void disposeBackgroundSync() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    ConnectivityService().removeListener(_onConnectivityChanged);
+    _backgroundSyncEnabled = false;
+  }
+
+  /// Pushes every locally-stored visit that has not been synced yet.
+  /// Returns the number of visits that are now synced.
+  Future<int> retryPendingVisits() async {
+    await _initLoad();
+    if (!ConnectivityService().isOnline) return 0;
+
+    final pending = _visits.where((v) => !v.synced).toList();
+    var syncedCount = 0;
+    for (final visit in pending) {
+      final ok = await _syncToSupabase(visit, visit.getImageBytes());
+      if (ok) syncedCount++;
+    }
+    return syncedCount;
   }
 
   Future<Uint8List?> resizeImageBytes(Uint8List bytes) async {
@@ -110,9 +165,21 @@ class PrescriptionService {
           }).toList();
 
       await _initLoad();
-      _visits = visits;
+
+      // Merge: never discard local visits that have not been synced yet
+      // (created/edited while offline). Server rows win for synced records.
+      final unsyncedLocals = _visits.where((v) => !v.synced).toList();
+      final merged = <String, PatientVisit>{};
+      for (final v in visits) {
+        merged[v.supabaseId ?? v.id] = v;
+      }
+      for (final v in unsyncedLocals) {
+        merged[v.supabaseId ?? v.id] = v;
+      }
+      _visits = merged.values.toList()
+        ..sort((a, b) => b.visitDate.compareTo(a.visitDate));
       await _persist();
-      return visits;
+      return _visits;
     } catch (_) {
       return await getVisitsForOrganization(organizationId);
     }
@@ -238,30 +305,60 @@ class PrescriptionService {
     _visits.insert(0, visit);
     await _persist();
 
-    await _syncToSupabase(visit, finalBytes);
+    // Try an immediate push when online; otherwise the background sync
+    // engine will flush it automatically once connectivity returns.
+    if (ConnectivityService().isOnline) {
+      await _syncToSupabase(visit, finalBytes);
+    }
 
     return visit.id;
   }
 
-  Future<void> _syncToSupabase(
-      PatientVisit visit, Uint8List imageBytes) async {
+  Future<bool> _syncToSupabase(
+      PatientVisit visit, Uint8List? imageBytes) async {
     try {
-      final imageBase64 = base64UrlEncode(imageBytes);
+      String? imageBase64;
+      if (imageBytes != null && imageBytes.isNotEmpty) {
+        imageBase64 = base64UrlEncode(imageBytes);
+      } else if (visit.imageBase64 != null && visit.imageBase64!.isNotEmpty) {
+        imageBase64 = visit.imageBase64;
+      }
+
+      final payload = <String, dynamic>{
+        'organization_id': visit.organizationId,
+        'patient_name': visit.patientName,
+        'patient_phone': visit.patientPhone,
+        'image_base64': imageBase64,
+        'visit_date': visit.visitDate.toIso8601String(),
+      };
+
+      await _initLoad();
+      final index = _visits.indexWhere((v) => v.id == visit.id);
+
+      // Already has a server id -> update in place (do NOT duplicate).
+      if (visit.supabaseId != null) {
+        await _supabase
+            .from('patient_visits')
+            .update(payload)
+            .eq('id', visit.supabaseId!);
+        if (index != -1) {
+          _visits[index] = visit.copyWith(
+            imageBase64: imageBase64,
+            synced: true,
+          );
+          await _persist();
+        }
+        return true;
+      }
+
+      // New local visit -> insert and capture the generated server id.
       final response = await _supabase
           .from('patient_visits')
-          .insert({
-            'organization_id': visit.organizationId,
-            'patient_name': visit.patientName,
-            'patient_phone': visit.patientPhone,
-            'image_base64': imageBase64,
-            'visit_date': visit.visitDate.toIso8601String(),
-          })
+          .insert(payload)
           .select()
           .single();
 
       final supabaseId = response['id'] as String;
-      await _initLoad();
-      final index = _visits.indexWhere((v) => v.id == visit.id);
       if (index != -1) {
         _visits[index] = visit.copyWith(
           supabaseId: supabaseId,
@@ -270,8 +367,11 @@ class PrescriptionService {
         );
         await _persist();
       }
+      return true;
     } catch (_) {
-      // Supabase sync failed — visit remains locally with synced=false
+      // Offline or error — visit stays local with synced=false and will be
+      // retried automatically by the background sync engine.
+      return false;
     }
   }
 
@@ -282,17 +382,48 @@ class PrescriptionService {
     final visit = _visits[index];
 
     if (visit.supabaseId != null) {
-      try {
-        final sbId = visit.supabaseId!;
-        await _supabase
-            .from('patient_visits')
-            .delete()
-            .eq('id', sbId);
-      } catch (_) {}
+      if (ConnectivityService().isOnline) {
+        try {
+          final sbId = visit.supabaseId!;
+          await _supabase.from('patient_visits').delete().eq('id', sbId);
+        } catch (_) {
+          // Remote delete failed unexpectedly — queue it so it is retried.
+          await SyncService().queueForSync(
+            targetTable: 'patient_visits',
+            operation: SyncOperation.delete,
+            data: {'id': visit.supabaseId},
+          );
+        }
+      } else {
+        // Offline: queue the delete so it replays when back online.
+        await SyncService().queueForSync(
+          targetTable: 'patient_visits',
+          operation: SyncOperation.delete,
+          data: {'id': visit.supabaseId},
+        );
+      }
     }
 
     _visits.removeAt(index);
     await _persist();
+    return true;
+  }
+
+  /// Updates an existing visit locally and marks it for background sync.
+  /// The change is pushed to Supabase immediately when online, otherwise it
+  /// is synced automatically once connectivity returns.
+  Future<bool> updateVisit(PatientVisit updated) async {
+    await _initLoad();
+    final index = _visits.indexWhere((v) => v.id == updated.id);
+    if (index == -1) return false;
+
+    final marked = updated.copyWith(synced: false);
+    _visits[index] = marked;
+    await _persist();
+
+    if (ConnectivityService().isOnline) {
+      await _syncToSupabase(marked, marked.getImageBytes());
+    }
     return true;
   }
 

@@ -41,9 +41,17 @@ class SyncService {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   bool _isSyncing = false;
   Timer? _syncTimer;
+  Timer? _retryTimer;
 
   Future<void> initialize() async {
     _monitorConnectivity();
+    // Periodic background retry so queued items are flushed even if a
+    // connectivity-change event was missed (e.g. the browser stayed online).
+    _retryTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      syncPendingItems();
+    });
+    // Flush anything already queued shortly after launch.
+    _scheduleSync();
   }
 
   void _monitorConnectivity() {
@@ -162,5 +170,6 @@ class SyncService {
   void dispose() {
     _connectivitySubscription?.cancel();
     _syncTimer?.cancel();
+    _retryTimer?.cancel();
   }
 }

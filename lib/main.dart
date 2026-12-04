@@ -25,6 +25,12 @@ Future<void> main() async {
         const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
   );
 
+  // Offline-first: prime connectivity state and start background sync engines
+  // so the clinic module works without internet and syncs when reconnected.
+  await ConnectivityService().ensureReady();
+  SyncService().initialize();
+  PrescriptionService().enableBackgroundSync();
+
   final localeState = LocaleState();
   await localeState.load();
 
