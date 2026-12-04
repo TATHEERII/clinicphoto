@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../models/prescription_visit.dart';
 import '../services/auth_service.dart';
@@ -101,26 +103,22 @@ class _PatientHistoryPageState extends State<PatientHistoryPage> {
     _loadAll();
   }
 
-  bool _hasImage(PatientVisit visit) {
-    return visit.imageBase64 != null && visit.imageBase64!.isNotEmpty;
-  }
-
   Widget _buildImageWidget(PatientVisit visit,
       {double width = 56, double height = 56, BoxFit fit = BoxFit.cover}) {
-    if (!_hasImage(visit)) {
-      return const CircleAvatar(
-        child: Icon(Icons.description, color: Colors.white),
-      );
-    }
-    final bytes = visit.getImageBytes();
-    if (bytes == null) {
-      return const CircleAvatar(
-        child: Icon(Icons.description, color: Colors.white),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.memory(bytes, width: width, height: height, fit: fit),
+    return FutureBuilder<Uint8List?>(
+      future: _service.loadVisitImageBytes(visit),
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) {
+          return const CircleAvatar(
+            child: Icon(Icons.description, color: Colors.white),
+          );
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.memory(bytes, width: width, height: height, fit: fit),
+        );
+      },
     );
   }
 
@@ -330,26 +328,28 @@ class _PrescriptionImageView extends StatelessWidget {
           ),
           Expanded(
             child: Center(
-              child: _hasImageWeb(visit)
-                  ? InteractiveViewer(
-                      child: Image.memory(visit.getImageBytes()!),
-                    )
-                  : const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.image_not_supported, size: 64, color: Colors.grey),
-                        SizedBox(height: 12),
-                        Text('Image not available'),
-                      ],
-                    ),
+              child: FutureBuilder<Uint8List?>(
+                future: PrescriptionService().loadVisitImageBytes(visit),
+                builder: (context, snapshot) {
+                  final bytes = snapshot.data;
+                  if (bytes != null && bytes.isNotEmpty) {
+                    return InteractiveViewer(child: Image.memory(bytes));
+                  }
+                  return const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.image_not_supported,
+                          size: 64, color: Colors.grey),
+                      SizedBox(height: 12),
+                      Text('Image not available'),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ],
       ),
     );
-  }
-
-  bool _hasImageWeb(PatientVisit visit) {
-    return visit.imageBase64 != null && visit.imageBase64!.isNotEmpty;
   }
 }

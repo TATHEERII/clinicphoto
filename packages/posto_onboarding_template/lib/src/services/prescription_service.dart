@@ -16,6 +16,7 @@ class PrescriptionService {
   PrescriptionService._internal();
 
   static const String _visitsKey = 'prescription_visits';
+  static const String _imgKeyPrefix = 'visit_img_';
   static const int _maxImageDimension = 1024;
   static const int _jpegQuality = 85;
 
@@ -54,10 +55,60 @@ class PrescriptionService {
     }
   }
 
+  /// Persists ONLY lightweight metadata. Image bytes are stored separately
+  /// (see [_saveLocalImage]) so a large image can never make the whole visit
+  /// list fail to save — this is what previously caused offline records to
+  /// disappear after a restart (localStorage quota overflow).
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = _visits.map((v) => jsonEncode(v.toJson())).toList();
-    await prefs.setStringList(_visitsKey, raw);
+    final raw = _visits.map((v) {
+      final json = v.toJson();
+      json['image_base64'] = null;
+      return jsonEncode(json);
+    }).toList();
+    try {
+      await prefs.setStringList(_visitsKey, raw);
+    } catch (e) {
+      debugPrint('Failed to persist patient visits: $e');
+    }
+  }
+
+  static String _imgKey(String id) => '$_imgKeyPrefix$id';
+
+  Future<void> _saveLocalImage(String id, Uint8List bytes) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_imgKey(id), base64UrlEncode(bytes));
+    } catch (e) {
+      debugPrint('Failed to cache image locally: $e');
+    }
+  }
+
+  Future<Uint8List?> _getLocalImage(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final s = prefs.getString(_imgKey(id));
+      if (s == null || s.isEmpty) return null;
+      return base64Url.decode(s);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _deleteLocalImage(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_imgKey(id));
+    } catch (_) {}
+  }
+
+  /// Resolves the image bytes for a visit from the in-memory/server copy or
+  /// the local per-record cache. Returns null when no image is available.
+  Future<Uint8List?> loadVisitImageBytes(PatientVisit visit) async {
+    if (visit.imageBase64 != null && visit.imageBase64!.isNotEmpty) {
+      return visit.getImageBytes();
+    }
+    return await _getLocalImage(visit.id);
   }
 
   /// Starts background synchronization. Safe to call multiple times.
@@ -105,7 +156,8 @@ class PrescriptionService {
     final pending = _visits.where((v) => !v.synced).toList();
     var syncedCount = 0;
     for (final visit in pending) {
-      final ok = await _syncToSupabase(visit, visit.getImageBytes());
+      final bytes = await loadVisitImageBytes(visit);
+      final ok = await _syncToSupabase(visit, bytes);
       if (ok) syncedCount++;
     }
     return syncedCount;
@@ -287,22 +339,19 @@ class PrescriptionService {
     final resizedBytes = await resizeImageBytes(rawBytes);
     final finalBytes = resizedBytes ?? rawBytes;
 
-    String? imageBase64;
-    if (kIsWeb) {
-      imageBase64 = base64UrlEncode(finalBytes);
-    }
-
     final visit = PatientVisit(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
       organizationId: organizationId,
-      imageBase64: imageBase64,
+      imageBase64: null,
       visitDate: DateTime.now(),
       synced: false,
     );
 
     _visits.insert(0, visit);
+    // Cache the image separately so the (tiny) metadata list always persists.
+    await _saveLocalImage(visit.id, finalBytes);
     await _persist();
 
     // Try an immediate push when online; otherwise the background sync
@@ -346,6 +395,7 @@ class PrescriptionService {
             imageBase64: imageBase64,
             synced: true,
           );
+          await _deleteLocalImage(visit.id);
           await _persist();
         }
         return true;
@@ -365,6 +415,7 @@ class PrescriptionService {
           imageBase64: imageBase64,
           synced: true,
         );
+        await _deleteLocalImage(visit.id);
         await _persist();
       }
       return true;
@@ -405,6 +456,7 @@ class PrescriptionService {
     }
 
     _visits.removeAt(index);
+    await _deleteLocalImage(id);
     await _persist();
     return true;
   }
@@ -422,7 +474,8 @@ class PrescriptionService {
     await _persist();
 
     if (ConnectivityService().isOnline) {
-      await _syncToSupabase(marked, marked.getImageBytes());
+      final bytes = await loadVisitImageBytes(marked);
+      await _syncToSupabase(marked, bytes);
     }
     return true;
   }

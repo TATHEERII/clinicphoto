@@ -23,6 +23,15 @@
 
   <!-- Passkeys Web SDK -->
   <script src="passkeys_bundle.js"></script>
+
+  <!-- Offline app-shell service worker (enables full offline reload) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
