@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/feature_registry.dart';
 import '../core/localization/app_localization.dart';
 import '../modules/module_registry.dart';
 import '../services/auth_service.dart';
 import '../services/organization_service.dart';
 import '../services/connectivity_service.dart';
 import '../data/sync/sync_service.dart';
-import '../widgets/prescription_camera_button.dart';
+import '../widgets/camera_capture_page.dart';
+import '../widgets/patient_info_dialog.dart';
 
 /// A dashboard page with built-in online/offline awareness.
 ///
@@ -71,6 +73,8 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  static const _orgCacheKey = 'cached_org_info';
+
   Future<void> _loadOrgInfo() async {
     try {
       final orgId = _authService.currentOrganizationId;
@@ -81,6 +85,7 @@ class _DashboardPageState extends State<DashboardPage> {
           final org = orgs.first;
           _authService.setCurrentOrganization(org.id, role: org.role);
           _setOrgData(org);
+          await _cacheOrgData(org);
         }
         if (!mounted) return;
         setState(() => _isLoading = false);
@@ -97,9 +102,54 @@ class _DashboardPageState extends State<DashboardPage> {
         _userEmail = _authService.currentUser?.email ?? '';
         _isLoading = false;
       });
+      if (org != null) await _cacheOrgData(org);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      await _loadCachedOrgData();
+    }
+  }
+
+  Future<void> _cacheOrgData(Organization org) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_orgCacheKey, org.id);
+      await prefs.setStringList('cached_org_business_types', org.businessTypes);
+      await prefs.setString('cached_org_name', org.name);
+      await prefs.setString('cached_org_role', org.role);
+    } catch (_) {
+      // SharedPreferences not available — ignore
+    }
+  }
+
+  Future<void> _loadCachedOrgData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedId = prefs.getString(_orgCacheKey);
+      final cachedTypes = prefs.getStringList('cached_org_business_types');
+      final cachedName = prefs.getString('cached_org_name');
+      final cachedRole = prefs.getString('cached_org_role');
+      if (cachedTypes == null && cachedName == null) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+      if (cachedId != null && _authService.currentOrganizationId == null) {
+        _authService.setCurrentOrganization(cachedId, role: cachedRole ?? 'unknown');
+      }
+      if (cachedId != null && cachedTypes != null && cachedTypes.isNotEmpty) {
+        FeatureRegistry().setTenant(cachedId, cachedTypes);
+      }
+      if (!mounted) return;
+      setState(() {
+        if (cachedName != null) _orgName = cachedName;
+        if (cachedRole != null) _userRole = cachedRole;
+        if (cachedTypes != null && cachedTypes.isNotEmpty) {
+          _businessTypes = cachedTypes;
+        }
+        _userEmail = _authService.currentUser?.email ?? _userEmail;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -138,6 +188,123 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  Widget _buildClinicDashboard(ThemeData theme) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [theme.primaryColor.withValues(alpha: 0.08), Colors.white],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Clinic',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.primaryColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Capture or review prescriptions',
+                style: TextStyle(color: Colors.grey.shade600),
+              ),
+              const SizedBox(height: 40),
+              _buildBigButton(
+                theme: theme,
+                icon: Icons.camera_alt,
+                label: 'Capture Prescription',
+                color: theme.primaryColor,
+                onTap: _capturePrescription,
+              ),
+              const SizedBox(height: 20),
+              _buildBigButton(
+                theme: theme,
+                icon: Icons.folder_shared,
+                label: 'Saved Prescriptions',
+                color: Colors.teal,
+                onTap: () => Navigator.of(context).pushNamed('/clinic/patient-history'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBigButton({
+    required ThemeData theme,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 140,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          elevation: 6,
+        ),
+        onPressed: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 44),
+            const SizedBox(height: 10),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _capturePrescription() async {
+    final orgId = _authService.currentOrganizationId;
+    if (orgId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No organization selected')),
+      );
+      return;
+    }
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => const PatientInfoDialog(),
+    );
+    if (result == null || !mounted) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CameraCapturePage(
+          patientName: result['patientName']!,
+          patientPhone: result['patientPhone']!,
+          organizationId: orgId,
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Prescription saved successfully'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -170,23 +337,25 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           _buildConnectivityBanner(theme, isOnline),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildPlanUpgradeBanner(theme),
-                  const SizedBox(height: 16),
-                  _buildProfileCard(theme, user),
-                  const SizedBox(height: 20),
-                  _buildSyncStatusCard(theme, isOnline),
-                  const SizedBox(height: 20),
-                  _buildQuickActions(theme, l10n, isOnline),
-                  const SizedBox(height: 24),
-                  _buildBusinessTypeCard(theme, l10n),
-                ],
-              ),
-            ),
+            child: _businessTypes.contains('clinic')
+                ? _buildClinicDashboard(theme)
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildPlanUpgradeBanner(theme),
+                        const SizedBox(height: 16),
+                        _buildProfileCard(theme, user),
+                        const SizedBox(height: 20),
+                        _buildSyncStatusCard(theme, isOnline),
+                        const SizedBox(height: 20),
+                        _buildQuickActions(theme, l10n, isOnline),
+                        const SizedBox(height: 24),
+                        _buildBusinessTypeCard(theme, l10n),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),
@@ -440,8 +609,6 @@ class _DashboardPageState extends State<DashboardPage> {
           ],
         ),
         if (isClinic) ...[
-          const SizedBox(height: 12),
-          PrescriptionCameraButton(),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,

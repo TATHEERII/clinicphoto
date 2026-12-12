@@ -1,0 +1,14 @@
+import sys  
+  
+path = 'packages/posto_onboarding_template/lib/src/onboarding/onboarding_complete_page.dart'  
+with open(path,'r',encoding='utf-8') as f: lines=f.readlines()  
+start=-1  
+for i,line in enumerate(lines):  
+    if 'Widget build(BuildContext context) {' in line: start=i; break  
+end=len(lines)  
+for i in range(start+1,len(lines)):  
+    if lines[i].strip()=='}': end=i+1; break  
+new=['  @override\n','  Widget build(BuildContext context) {\n','    WebMetaTags.setTitle(\" Posto POS - "Complete\);\n','    final theme = Theme.of(context);\n','    final isWeb = PlatformDetector.isWeb;\n','    final l10n = AppLocalizations.of(context);\n','\n','    return Scaffold(\n','      backgroundColor: Colors.white,\n','      body: SafeArea(\n','        child: Center(\n','          child: SingleChildScrollView(\n','            padding: const EdgeInsets.symmetric(horizontal: 24),\n','            child: ResponsiveContainer(\n','              child: Column(\n','                mainAxisAlignment: MainAxisAlignment.center,\n','                children: [\n','                  const _SuccessAnimation(),\n','                  const SizedBox(height: 32),\n','                  Text(\n','                    l10n.get(\welcome_org\) + \" Posto "POS!\,\n','                    textAlign: TextAlign.center,\n','                    style: theme.textTheme.headlineSmall?.copyWith(\n','                      fontWeight: FontWeight.bold,\n','                      color: theme.primaryColor,\n','                    ),\n','                  ),\n','                  const SizedBox(height: 12),\n','                  Text(\n','                    l10n.get(\workspace_ready\) + chr(34) + widget.result.businessType + chr(34),\n','                    textAlign: TextAlign.center,\n','                    style: const TextStyle(fontSize: 16, color: Colors.black87),\n','                  ),\n','                  const SizedBox(height: 48),\n','                  if (isWeb)\n','                    ElevatedButton(\n','                      onPressed: () {\n','                        widget.onComplete?.call(widget.result);\n','                        Navigator.pushReplacementNamed(context, /dashboard);\n','                      },\n','                      style: ElevatedButton.styleFrom(\n','                        backgroundColor: theme.primaryColor,\n','                        foregroundColor: Colors.white,\n','                        padding: const EdgeInsets.symmetric(\n','                          horizontal: 32,\n','                          vertical: 16,\n','                        ),\n','                      ),\n','                      child: Text(l10n.get(\dashboard\)),\n','                    ),\n','                ],\n','              ),\n','            ),\n','          ),\n','        ),\n','      ),\n','    );\n','  }\n']  
+lines[start:end]=new  
+with open(path,'w',encoding='utf-8') as f: f.writelines(lines)  
+print('Done')  

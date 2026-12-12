@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../models/prescription_visit.dart';
 import '../services/auth_service.dart';
+import '../services/connectivity_service.dart';
 import '../services/prescription_service.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -23,7 +25,6 @@ class _PatientHistoryPageState extends State<PatientHistoryPage> {
   List<PatientVisit> _visits = [];
   String _query = '';
   bool _isLoading = false;
-  bool _isSearching = false;
   bool _useSupabase = true;
 
   @override
@@ -43,57 +44,27 @@ class _PatientHistoryPageState extends State<PatientHistoryPage> {
     }).toList();
   }
 
-  Future<void> _search() async {
-    final orgId = _authService.currentOrganizationId;
-    if (orgId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No organization selected')),
-      );
-      return;
-    }
-    setState(() {
-      _isSearching = true;
-      _visits = [];
-    });
-    try {
-      if (_useSupabase) {
-        final results = await _service.searchFromSupabase(
-          organizationId: orgId,
-          patientName: _nameController.text.trim(),
-          patientPhone: _phoneController.text.trim(),
-        );
-        if (!mounted) return;
-        setState(() => _visits = results);
-      } else {
-        final results = await _service.searchVisits(
-          organizationId: orgId,
-          patientName: _nameController.text.trim(),
-          patientPhone: _phoneController.text.trim(),
-        );
-        if (!mounted) return;
-        setState(() => _visits = results);
-      }
-    } finally {
-      if (mounted) setState(() => _isSearching = false);
-    }
-  }
-
   Future<void> _loadAll() async {
     final orgId = _authService.currentOrganizationId;
     if (orgId == null) return;
+    // Render local cache instantly first (works offline).
     setState(() => _isLoading = true);
     try {
-      if (_useSupabase) {
-        final visits = await _service.fetchFromSupabase(orgId);
-        if (!mounted) return;
-        setState(() => _visits = visits);
-      } else {
-        final visits = await _service.getVisitsForOrganization(orgId);
-        if (!mounted) return;
-        setState(() => _visits = visits);
-      }
+      final local = await _service.getVisitsForOrganization(orgId);
+      if (!mounted) return;
+      setState(() => _visits = local);
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+    // Then sync from server in the background when online.
+    if (_useSupabase && ConnectivityService().isOnline) {
+      unawaited(() async {
+        try {
+          final remote = await _service.fetchFromSupabase(orgId);
+          if (!mounted) return;
+          setState(() => _visits = remote);
+        } catch (_) {}
+      }());
     }
   }
 
@@ -144,48 +115,18 @@ class _PatientHistoryPageState extends State<PatientHistoryPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                CustomTextField(
-                  controller: _nameController,
-                  label: 'Patient Name',
-                  hint: 'Search by patient name',
-                  prefixIcon: Icons.person,
-                ),
-                const SizedBox(height: 12),
-                CustomTextField(
-                  controller: _phoneController,
-                  label: 'Phone Number',
-                  hint: 'Search by phone number',
-                  prefixIcon: Icons.phone,
-                  keyboardType: TextInputType.phone,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: CustomButton(
-                        text: 'Search',
-                        isLoading: _isSearching,
-                        onPressed: _isSearching ? null : _search,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: CustomButton(
-                        text: 'All Visits',
-                        isSecondary: true,
-                        isLoading: _isLoading,
-                        onPressed: _isLoading ? null : () {
-                          _nameController.clear();
-                          _phoneController.clear();
-                          _loadAll();
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+            child: SizedBox(
+              width: double.infinity,
+              child: CustomButton(
+                text: 'All Visits',
+                isSecondary: true,
+                isLoading: _isLoading,
+                onPressed: _isLoading ? null : () {
+                  _nameController.clear();
+                  _phoneController.clear();
+                  _loadAll();
+                },
+              ),
             ),
           ),
           const Divider(height: 1),

@@ -25,6 +25,8 @@ class PrescriptionService {
   bool _backgroundSyncEnabled = false;
   Timer? _retryTimer;
   final Completer<void> _loadCompleter = Completer<void>();
+  // In-memory cache of decoded image bytes keyed by visit id / supabase id.
+  final Map<String, Uint8List> _imageCache = {};
 
   SupabaseClient get _supabase => Supabase.instance.client;
 
@@ -104,11 +106,63 @@ class PrescriptionService {
 
   /// Resolves the image bytes for a visit from the in-memory/server copy or
   /// the local per-record cache. Returns null when no image is available.
+  ///
+  /// The local cache is keyed by the visit's local id and, once synced, also
+  /// by its Supabase id. This keeps images viewable offline even after the
+  /// record has been synced (when the in-memory `imageBase64` is dropped from
+  /// the persisted metadata and the visit id switches to the Supabase id).
   Future<Uint8List?> loadVisitImageBytes(PatientVisit visit) async {
+    final cacheKey = visit.supabaseId ?? visit.id;
+    final cached = _imageCache[cacheKey] ?? _imageCache[visit.id];
+    if (cached != null && cached.isNotEmpty) return cached;
+
     if (visit.imageBase64 != null && visit.imageBase64!.isNotEmpty) {
-      return visit.getImageBytes();
+      try {
+        final bytes = visit.getImageBytes();
+        if (bytes != null && bytes.isNotEmpty) {
+          _imageCache[visit.id] = bytes;
+          if (cacheKey != visit.id) _imageCache[cacheKey] = bytes;
+          return bytes;
+        }
+      } catch (_) {}
     }
-    return await _getLocalImage(visit.id);
+    final local = await _getLocalImage(visit.id);
+    if (local != null && local.isNotEmpty) {
+      _imageCache[visit.id] = local;
+      if (cacheKey != visit.id) _imageCache[cacheKey] = local;
+      return local;
+    }
+    final supabaseId = visit.supabaseId;
+    if (supabaseId != null && supabaseId.isNotEmpty && supabaseId != visit.id) {
+      final remote = await _getLocalImage(supabaseId);
+      if (remote != null && remote.isNotEmpty) {
+        _imageCache[supabaseId] = remote;
+        _imageCache[visit.id] = remote;
+        return remote;
+      }
+    }
+    // Fallback: fetch image from Supabase on demand and cache locally.
+    if (supabaseId != null && supabaseId.isNotEmpty && ConnectivityService().isOnline) {
+      try {
+        final row = await _supabase
+            .from('patient_visits')
+            .select('image_base64')
+            .eq('id', supabaseId)
+            .maybeSingle();
+        final b64 = row?['image_base64'] as String?;
+        if (b64 != null && b64.isNotEmpty) {
+          final bytes = base64Url.decode(b64);
+          if (bytes.isNotEmpty) {
+            await _saveLocalImage(supabaseId, bytes);
+            if (supabaseId != visit.id) await _saveLocalImage(visit.id, bytes);
+            _imageCache[supabaseId] = bytes;
+            _imageCache[visit.id] = bytes;
+            return bytes;
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   /// Starts background synchronization. Safe to call multiple times.
@@ -194,7 +248,7 @@ class PrescriptionService {
     try {
       final response = await _supabase
           .from('patient_visits')
-          .select()
+          .select('id,patient_name,patient_phone,organization_id,visit_date')
           .eq('organization_id', organizationId)
           .order('visit_date', ascending: false);
 
@@ -245,7 +299,7 @@ class PrescriptionService {
     try {
       final response = await _supabase
           .from('patient_visits')
-          .select()
+          .select('id,patient_name,patient_phone,organization_id,visit_date')
           .eq('organization_id', organizationId)
           .order('visit_date', ascending: false);
 
@@ -395,7 +449,14 @@ class PrescriptionService {
             imageBase64: imageBase64,
             synced: true,
           );
-          await _deleteLocalImage(visit.id);
+          // Keep a local copy keyed by the Supabase id so the image stays
+          // viewable offline after the metadata's image_base64 is dropped.
+          if (imageBase64 != null && imageBase64.isNotEmpty) {
+            await _saveLocalImage(
+              visit.supabaseId!,
+              base64Url.decode(imageBase64),
+            );
+          }
           await _persist();
         }
         return true;
@@ -405,7 +466,7 @@ class PrescriptionService {
       final response = await _supabase
           .from('patient_visits')
           .insert(payload)
-          .select()
+          .select('id,patient_name,patient_phone,organization_id,visit_date')
           .single();
 
       final supabaseId = response['id'] as String;
@@ -415,7 +476,13 @@ class PrescriptionService {
           imageBase64: imageBase64,
           synced: true,
         );
-        await _deleteLocalImage(visit.id);
+        // Cache the image under the Supabase id for offline viewing.
+        if (imageBase64 != null && imageBase64.isNotEmpty) {
+          await _saveLocalImage(
+            supabaseId,
+            base64Url.decode(imageBase64),
+          );
+        }
         await _persist();
       }
       return true;

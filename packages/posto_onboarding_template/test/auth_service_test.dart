@@ -8,9 +8,14 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
-      url: 'https://lxwrwhsdauzryjtemfnq.supabase.co',
-      publishableKey:
-          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4d3J3aHNkYXV6cnlqdGVtZm5xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0NjI3MjksImV4cCI6MjA5NzAzODcyOX0.45wNbk7F7sHWiZWA-D7yIghrcOZXamt9TS8nG8QC_KA',
+      url: 'https://example.supabase.co',
+      publishableKey: 'test-public-key',
+      authOptions: FlutterAuthClientOptions(
+        localStorage: EmptyLocalStorage(),
+        pkceAsyncStorage: _EmptyAsyncStorage(),
+        autoRefreshToken: false,
+        detectSessionInUri: false,
+      ),
     );
   });
 
@@ -40,4 +45,17 @@ void main() {
       expect(authService.isPasswordRecoveryCallback(recoveryUri), isTrue);
     });
   });
+}
+
+class _EmptyAsyncStorage extends GotrueAsyncStorage {
+  const _EmptyAsyncStorage();
+
+  @override
+  Future<String?> getItem({required String key}) async => null;
+
+  @override
+  Future<void> setItem({required String key, required String value}) async {}
+
+  @override
+  Future<void> removeItem({required String key}) async {}
 }

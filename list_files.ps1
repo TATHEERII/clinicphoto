@@ -1,0 +1,1 @@
+Get-ChildItem -Path 'c:\Users\proje\Downloads\before global banner (3)' -Recurse | Select-Object FullName
